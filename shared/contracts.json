@@ -1,0 +1,88 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://aura.local/schemas/contracts.json",
+  "title": "Aura Shared API Contracts",
+  "type": "object",
+  "$defs": {
+    "RiskTier": {
+      "type": "integer",
+      "enum": [0, 1, 2, 3],
+      "description": "0=Informational, 1=Low/Reversible, 2=Medium/State-Changing, 3=High/Destructive/External"
+    },
+    "WindowSurface": {
+      "type": "string",
+      "enum": ["main", "hud"]
+    },
+    "HealthResponse": {
+      "type": "object",
+      "required": ["status"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "type": "string", "const": "ok" }
+      }
+    },
+    "ChatRequest": {
+      "type": "object",
+      "required": ["conversation_id", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "conversation_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "message": { "type": "string", "minLength": 1, "maxLength": 32768 },
+        "surface": { "$ref": "#/$defs/WindowSurface" }
+      }
+    },
+    "ChatResponse": {
+      "type": "object",
+      "required": ["conversation_id", "message_id", "reply", "provider", "pending_approval_ids"],
+      "additionalProperties": false,
+      "properties": {
+        "conversation_id": { "type": "string" },
+        "message_id": { "type": "string" },
+        "reply": { "type": "string" },
+        "provider": { "type": "string" },
+        "pending_approval_ids": { "type": "array", "items": { "type": "string" } }
+      }
+    },
+    "ApprovalPreview": {
+      "type": "object",
+      "required": ["approval_id", "tool_name", "summary", "risk_tier", "action_hash", "expires_at", "requires_main_window"],
+      "additionalProperties": false,
+      "properties": {
+        "approval_id": { "type": "string", "minLength": 1 },
+        "tool_name": { "type": "string", "minLength": 1 },
+        "summary": { "type": "string" },
+        "risk_tier": { "$ref": "#/$defs/RiskTier" },
+        "action_hash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "expires_at": { "type": "string", "format": "date-time" },
+        "requires_main_window": { "type": "boolean" }
+      }
+    },
+    "ApprovalDecisionRequest": {
+      "type": "object",
+      "required": ["approval_id", "decision", "action_hash", "surface"],
+      "additionalProperties": false,
+      "properties": {
+        "approval_id": { "type": "string" },
+        "decision": { "type": "string", "enum": ["approve", "deny"] },
+        "action_hash": { "type": "string", "minLength": 64, "maxLength": 64 },
+        "surface": { "$ref": "#/$defs/WindowSurface" }
+      }
+    },
+    "HardwareStatus": {
+      "type": "object",
+      "required": ["total_ram_gb", "available_ram_gb", "has_nvidia_cuda", "recommended_model_tier"],
+      "additionalProperties": false,
+      "properties": {
+        "total_ram_gb": { "type": "number", "minimum": 0 },
+        "available_ram_gb": { "type": "number", "minimum": 0 },
+        "free_disk_a_gb": { "type": ["number", "null"], "minimum": 0 },
+        "free_disk_c_gb": { "type": ["number", "null"], "minimum": 0 },
+        "has_nvidia_cuda": { "type": "boolean" },
+        "recommended_model_tier": {
+          "type": "string",
+          "enum": ["1b-3b-cpu", "4b-7b-conditional", "mock-only"]
+        }
+      }
+    }
+  }
+}

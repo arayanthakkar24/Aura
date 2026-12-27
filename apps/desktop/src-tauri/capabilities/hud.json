@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "hud-window",
+  "description": "Minimal capabilities for the Aura floating orb/HUD window (narrower than main; no shell grants).",
+  "windows": ["hud"],
+  "permissions": ["core:default"]
+}

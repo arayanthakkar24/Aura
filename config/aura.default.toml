@@ -1,0 +1,34 @@
+# Aura Default Configuration (Non-Secret)
+# Do NOT place API keys, tokens, or passwords in this file.
+
+[server]
+host = "127.0.0.1"
+port = 47821
+allow_lan = false
+require_auth = true
+
+[storage]
+data_dir = "A:\\AuraData"
+models_dir = "A:\\AuraModels"
+sqlite_filename = "aura.db"
+wal_mode = true
+
+[ai]
+default_provider = "mock"
+ollama_host = "http://127.0.0.1:11434"
+ollama_models_dir = "A:\\AuraModels\\ollama"
+require_hardware_preflight = true
+cloud_enabled = false
+
+[privacy]
+telemetry_enabled = false
+analytics_enabled = false
+egress_default_policy = "deny"
+save_voice_recordings = false
+save_screenshots = false
+
+[approvals]
+ticket_ttl_seconds = 90
+allow_shell_exec = false
+tier2_main_window_only = true
+tier3_main_window_only = true
