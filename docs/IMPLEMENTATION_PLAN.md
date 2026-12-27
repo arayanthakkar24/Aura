@@ -1,7 +1,7 @@
 # Aura — Implementation Plan
 
 - **Date:** 2026-12-27
-- **Status:** Repository structure aligned with [ARCHITECTURE.md](ARCHITECTURE.md) §4 (no installs or execution yet; awaiting Phase 1 approval)
+- **Status:** Phase 2 + Decision `D-1` (SQLCipher 4 AES-256 + Windows Credential Manager) + **Prompt 6 / Phase 4 (Risk-Based Approval Engine & Safe Tools)** complete & verified (awaiting user review; Prompt 7 / 8 not started)
 - **Related Docs:** [ARCHITECTURE.md](ARCHITECTURE.md) · [ENVIRONMENT_REPORT.md](ENVIRONMENT_REPORT.md) · [SECURITY_MODEL.md](SECURITY_MODEL.md) · [TECH_STACK.md](TECH_STACK.md)
 
 ---
@@ -25,10 +25,12 @@
 2. Integrate opt-in Ollama (`127.0.0.1:11434`, `OLLAMA_MODELS=A:\AuraModels\ollama`) with `1B–3B` quantized recommendations.
 3. Add model license display, SHA-256 verification where applicable, and idle unload timeouts.
 
-## Phase 4 — Risk-Based Approval Engine & Safe Tools
-1. Implement canonical `action_hash` single-use approval tickets with expiry and Main-Window-only gating for Tier 2/3 actions.
-2. Build append-only redacted audit log UI.
-3. Implement an approved initial Tier 0/1 non-shell tool allowlist (Decision `D-7`).
+## Phase 4 — Risk-Based Approval Engine & Safe Tools (Prompt 6 — Complete)
+1. Implemented four risk tiers (`0` Safe, `1` Low/Allowlisted Read, `2` Sensitive/Main-Window-only single-use ticket, `3` High/Policy-blocked).
+2. Implemented canonical SHA-256 `action_hash`, session-digest binding, expiry, replay/race protection (atomic SQLite transaction), and pre-execution argument/path revalidation in `services/backend/app/approval/`, `policy/`, `audit/`, and `tools/`.
+3. Migrated encrypted SQLCipher schema to `v2` with append-only `audit_events` triggers (`BEFORE UPDATE` / `BEFORE DELETE`).
+4. Added Main-Window-only Tauri IPC commands (`aura_list_tools`, `aura_propose_tool`, `aura_pending_approvals`, `aura_decide_approval`, `aura_list_audit_events`) and Approval Preview UI inside existing Tools/Automation drawers.
+5. Note: `MockProvider` remains active; no AI model, Ollama, cloud API, or shell execution was introduced.
 
 ## Phase 5 — Local Speech & Optional Future Cloud Adapter
 1. Add lazy-loaded local STT (`whisper.cpp` / `faster-whisper`) and local TTS (resolve `D-3` license choice) with visible mic indicators and instant buffer disposal.

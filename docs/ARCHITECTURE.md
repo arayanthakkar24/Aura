@@ -140,7 +140,9 @@ The WebView communicates exclusively through typed Tauri IPC commands (`invoke`)
 - **Conversation & Memory Orchestrator:** Manages session context, token budgets (crucial for 1B–3B small-context local models), memory retrieval, and prompt assembly.
 - **LLM Provider Router:** Implements a uniform adapter interface (`LocalOllamaProvider`, future `DisabledByDefaultCloudProvider`, and `MockProvider` for testing without downloading models). Runs the **hardware compatibility preflight** before activating Ollama or pulling a model.
 - **Risk-Based Policy & Approval Engine:** Classifies every proposed tool call into a risk tier (`Tier 0`–`Tier 3`), generates canonicalized action previews, issues short-lived single-use approval tickets bound to the exact SHA-256 hash of `(tool, canonical_args, risk_tier, nonce)`, and verifies those tickets in backend code immediately before execution.
-- **Validated Tool Registry:** Strongly typed Python tool handlers using Pydantic schemas and explicit OS/library APIs (`shell=False` always). Zero dynamic `eval`/`exec` or shell string interpolation.
+- **Validated Tool Registry (`app/tools/`):** Static allowlist of strongly typed Pydantic (`extra="forbid"`) tools (`aura.get_status`, `aura.get_local_time`, `aura.get_app_info`, `aura.read_sandbox_file`, `aura.create_sandbox_file`, and policy-blocked Tier 3 placeholder `aura.delete_system_data`). Zero dynamic imports, `eval`/`exec`, or shell execution.
+- **Approval Engine (`app/approval/`):** Manages canonical action hashing, session-bound proposals (SHA-256 digest of bearer token; never raw token), short-lived single-use tickets, atomic DB consumption, pre-execution argument/path revalidation, and Main-Window-only gating for Tier 2+.
+- **Append-Only Audit Logger (`app/audit/`):** Redacts secret-like keys, bearer tokens, long hex values, and file `content` before persisting into encrypted SQLCipher `audit_events`. Protected against ordinary app `UPDATE`/`DELETE` via SQLite `BEFORE UPDATE`/`BEFORE DELETE` triggers (not cryptographically tamper-proof against an attacker holding the DB key).
 - **Outbound Egress Guard:** Centralizes any outbound HTTP client creation; denies external hosts by default (except explicitly configured future cloud provider when toggled on by the user, or user-triggered model pulls in Ollama).
 - **Local Voice Service:** Optional adapters for local STT (`whisper.cpp` or `faster-whisper`) and local TTS (`Piper` / `Kokoro` / Windows SAPI offline). Audio stays in memory or short-lived temp files wiped immediately after transcription unless the user explicitly chooses to save a recording.
 - **Append-Only Audit Logger:** Records every tool proposal, approval/denial decision, execution outcome, provider invocation, and future cloud egress event (with sensitive content redacted by default).
@@ -154,7 +156,7 @@ The WebView communicates exclusively through typed Tauri IPC commands (`invoke`)
   - `tool_proposals`, `approval_tickets`, `audit_events`
   - `paired_devices` (future Android companion: device ID, public key, scope, paired timestamp, last seen, `revoked_at`)
   - `settings` (non-secret preferences only; **no API keys or tokens** in SQLite)
-- **Optional encryption at rest:** To be decided before Phase 1 (SQLCipher vs relying on Windows BitLocker/user-profile encryption — see [SECURITY_MODEL.md](SECURITY_MODEL.md) and Unresolved Decisions).
+- **Encryption at rest (`D-1` RESOLVED):** **SQLCipher 4.22.0 community (AES-256)** via `sqlcipher3==0.7.0` with a 256-bit key stored in **Windows Credential Manager** (`Aura/DatabaseKey/v1`) and delivered over the anonymous `stdin` pipe from the Tauri Rust host. No fallback to plaintext `sqlite3`.
 
 ### 3.5 Local AI & Voice Layer (Opt-In After Preflight)
 - **Ollama** is **not** installed yet and will only be integrated after hardware compatibility passes:
@@ -197,9 +199,11 @@ a:\Projects\Aura\
 │       │   ├── api/            # Loopback REST/SSE routes & Pydantic schemas
 │       │   ├── core/           # Config, auth, egress guard, audit log
 │       │   ├── providers/      # Ollama, disabled cloud stub, STT/TTS adapters
-│       │   ├── policy/         # Risk classifier & approval token engine
-│       │   ├── tools/          # Typed, non-shell allowlisted tool handlers
-│       │   └── db/             # SQLite schema, connection, migrations, repositories
+│       │   ├── policy/         # Deterministic risk classifier & approval helpers
+│       │   ├── approval/       # Proposal store, single-use ticket manager & execution gate
+│       │   ├── audit/          # Append-only redacted audit logger (SQLCipher triggers)
+│       │   ├── tools/          # Static allowlisted non-shell tool registry & sandbox tools
+│       │   └── db/             # SQLCipher schema v2, connection, migrations, repositories
 │       └── tests/              # Backend unit tests
 ├── shared/                     # Shared typed API contracts (contracts.json, api_types.ts)
 ├── config/                     # Non-secret default configuration templates
@@ -236,7 +240,8 @@ a:\Projects\Aura\
 | :--- | :--- | :--- | :--- |
 | **R-1** | **RAM & CPU Contention** | 16 GB shared RAM (~5.16 GB free at inspection) + no CUDA means simultaneous LLM + STT + TTS + WebView + IDE could trigger paging/sluggishness. | Mitigate via lazy loading, idle unload timeouts, small 1B–3B models, and mandatory preflight check. |
 | **R-2** | **Disk Pressure on `C:\`** | Only 49.19 GB free on `C:\`. VS Build Tools, Rust, Ollama models, and future Android SDK could fill `C:\`. | Place `CARGO_HOME`, `RUSTUP_HOME`, `OLLAMA_MODELS`, Aura DB, and Android SDK on `A:\`. |
-| **D-1** | **SQLite Encryption at Rest** | Standard SQLite files are plaintext on disk; Windows Home edition may not have full BitLocker enabled on `A:\`. | Decide between **SQLCipher** (key in Windows Credential Manager) vs OS-level disk encryption + app-level field encryption for sensitive memories. |
+| **D-1** | **SQLite Encryption at Rest** | Resolved via **SQLCipher 4.22.0 community (AES-256)** (`sqlcipher3==0.7.0`) with key in Windows Credential Manager (`Aura/DatabaseKey/v1`). | Resolved |
+| **D-7** | **Automation Scope** | Initial safe allowlist implemented in Prompt 6 (`get_status`, `get_local_time`, `get_app_info`, `read_sandbox_file`, Tier 2 `create_sandbox_file` inside `<data_dir>/sandbox`; Tier 3 `delete_system_data` blocked). | Resolved (Initial Set) |
 | **D-2** | **Backend Packaging** | Distributing Python + FastAPI with Tauri requires deciding how the sidecar runs (dev venv vs bundled PyInstaller/embedded Python). | Start with dev `.venv` in Phase 1–2; evaluate embedded Python / PyInstaller / Nuitka before release packaging. |
 | **D-3** | **Local TTS Engine & License** | Original `rhasspy/piper` (MIT) vs newer GPL-3.0-or-later forks (`piper1-gpl`) vs `Kokoro-82M` (Apache-2.0) vs Windows SAPI. | Verify licensing & CPU latency before selecting default TTS. |
 | **D-4** | **Memory Retrieval Strategy** | Heavy embedding/vector DBs consume RAM and disk. | Recommend starting with **SQLite FTS5** (zero extra model RAM); make lightweight local embeddings opt-in later. |

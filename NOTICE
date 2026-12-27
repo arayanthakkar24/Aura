@@ -8,3 +8,16 @@ have been copied into this repository.
 If any third-party open-source source code is later adapted into Aura,
 applicable copyright, LICENSE, and NOTICE attributions will be recorded
 here and in docs/THIRD_PARTY_LICENSES.md.
+
+Bundled / Linked Third-Party Open-Source Dependencies:
+
+- sqlcipher3 (Python DB-API 2.0 wrapper for SQLCipher)
+  Copyright (c) 2004-2007 Gerhard Häring (pysqlite3 lineage; github.com/coleifer/sqlcipher3)
+  Licensed under the zlib/libpng License.
+
+- SQLCipher 4 Community Edition (AES-256 encrypted SQLite engine, version 4.22.0 community)
+  Copyright (c) Zetetic LLC (github.com/sqlcipher/sqlcipher)
+  Licensed under the BSD-3-Clause License.
+
+- OpenSSL (statically linked cryptographic library inside sqlcipher3 wheel)
+  Licensed under the Apache License, Version 2.0 (openssl.org).

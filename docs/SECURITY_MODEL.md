@@ -73,7 +73,7 @@ flowchart LR
 - **Required storage:**
   - **Windows Credential Manager / DPAPI** (accessed through Rust host using OS vault APIs) for:
     - Future optional cloud provider API keys.
-    - Optional SQLite/SQLCipher database encryption key.
+    - SQLCipher 4 AES-256 database encryption key (`Aura/DatabaseKey/v1`, DPAPI-protected via Windows Credential Manager `CredReadW`/`CredWriteW` FFI in Rust; piped over anonymous `stdin` to `app/server.py`, zero fallback to plaintext `sqlite3`).
     - Future desktop TLS/pairing root private key.
 - **Redaction:** Logging middleware and audit logger scrub bearer tokens, API keys, and Authorization headers automatically before writing.
 - **Git hygiene:** `.gitignore` + pre-commit secret scanning recommended once repo is initialized.
@@ -96,16 +96,19 @@ flowchart LR
 6. **Backend Verification & Execution:** Tool runner re-verifies the ticket (signature/store match, unused, unexpired, exact `action_hash` match) and executes a typed, non-shell handler.
 7. **Audit Logging:** Records proposal, tier, approval source (Main vs HUD), timestamp, and outcome (success/failure/denied/expired) in an append-only SQLite table.
 
-### 5.2 Risk Tiers
+### 5.2 Risk Tiers (Implemented in Prompt 6)
 
-| Tier | Risk Level | Examples | Approval Requirement | Allowed UI Surface |
+| Tier | Risk Level | Implemented Tools / Examples | Approval Requirement | Allowed UI Surface |
 | :---: | :--- | :--- | :--- | :--- |
-| **0** | **Informational / Safe Read** | Local clock, system RAM check, searching Aura's own memories | Optional pre-approved per-session policy *or* single click | Main or HUD |
-| **1** | **Low / Reversible** | Creating a draft note inside Aura's workspace, opening an allowlisted local app | Explicit single approval per action (no silent auto-run by default) | Main or HUD |
-| **2** | **Medium / State-Changing** | Modifying/moving user files inside approved folders, writing clipboard, creating calendar entries | Explicit approval with **diff/target preview**; cooldown if triggered from untrusted text | **Main Window only** |
-| **3** | **High / Destructive / External** | Deleting files, sending external messages/emails, future cloud uploads, changing system settings, installing packages | Explicit **typed/step-up confirmation** in Main Window + optional re-authentication; **never** allowed from HUD or remote Android alone | **Main Window only** |
+| **0** | **Safe / Read-Only** | `aura.get_status`, `aura.get_local_time`, `aura.get_app_info` | No approval required (allowlisted read-only) | Main or HUD |
+| **1** | **Low Risk / Allowlisted Read** | `aura.read_sandbox_file` (relative sandbox path, <= 32 KB, no symlinks) | Explicit tool-specific path/size policy | Main or HUD |
+| **2** | **Sensitive / State-Changing** | `aura.create_sandbox_file` (exclusive create `O_CREAT|O_EXCL|O_BINARY`, `.txt/.md/.json`, <= 16 KB inside `<data_dir>/sandbox`) | Explicit approval preview + single-use SHA-256 ticket (15–300 s TTL, default 90 s) bound to session & `action_hash` | **Main Window only** |
+| **3** | **High Risk / Destructive** | `aura.delete_system_data` (placeholder) | **Blocked unconditionally by policy** (cannot be overridden by LLM or UI) | Blocked |
 
-*Note: Even if a user tries to approve "always allow," Tier 2 and Tier 3 actions must never support blanket permanent auto-approval by default.*
+### 5.3 Audit Logging Limits (Honest Boundary)
+- `audit_events` rows are stored inside the encrypted SQLCipher 4 database and protected by `BEFORE UPDATE` and `BEFORE DELETE` triggers raising `ABORT` against ordinary application mutations.
+- Sensitive fields (`token`, `secret`, `password`, `key`, `auth`, `cookie`, `credential`, `bearer`, `private`, `content`) and 32+ hex / Bearer token substrings are automatically scrubbed to `[REDACTED]`.
+- **Limitation:** SQLite triggers are **not** cryptographically tamper-proof (no Merkle/HMAC hash chain or external anchor). An attacker possessing the SQLCipher database encryption key and direct DB access could drop triggers and rewrite rows.
 
 ---
 

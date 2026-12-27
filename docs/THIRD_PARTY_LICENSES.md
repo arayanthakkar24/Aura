@@ -63,3 +63,13 @@ Currently Aura contains **zero** code copied from OpenUltron. If we later copy o
 - Derivative work of **OpenJarvis** (`https://github.com/open-jarvis/OpenJarvis`, `Apache-2.0`, Hazy Research & Scaling Intelligence Lab, Stanford University).
 - States explicitly that OpenUltron is independent and not affiliated with or endorsed by OpenJarvis authors or Stanford University.
 - Attributes the `frontend/public/sentinel` head scan to Lee Perry-Smith (Infinite Realities, `CC-BY-3.0`), `three.js` (`MIT`), and `WeSpeaker ResNet34-LM` (`CC-BY-4.0`).
+
+---
+
+## 5. Aura Active Dependency Attributions (Decision D-1 — SQLCipher)
+
+| Component | Version | License | Source / Copyright | Obligation |
+| :--- | :---: | :--- | :--- | :--- |
+| **`sqlcipher3`** | `0.7.0` | **zlib/libpng** | `coleifer/sqlcipher3` (Copyright 2004–2007 Gerhard Häring, `pysqlite3` lineage; wheel `sqlcipher3-0.7.0-cp311-cp311-win_amd64.whl`, SHA-256 `a42a8d312cb7f51ae4e0be346188b9720eeebb9b924e026220e7c9d56218fa0f`) | Do not misrepresent origin; retain license notice (`sqlcipher3-0.7.0.dist-info/licenses/LICENSE`). |
+| **SQLCipher Community Edition** | `4.22.0 community` *(bundled)* | **BSD-3-Clause** | `sqlcipher/sqlcipher` (Copyright Zetetic LLC) | Retain copyright, conditions, disclaimer, and no-endorsement clause in binary/source distributions. |
+| **OpenSSL** | *(statically linked in wheel)* | **Apache-2.0** | `openssl.org` (The OpenSSL Project) | Retain Apache-2.0 license notice in distributions. |

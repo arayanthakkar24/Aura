@@ -14,10 +14,11 @@
       {
         "label": "main",
         "title": "Aura",
-        "width": 1100,
-        "height": 740,
-        "minWidth": 780,
-        "minHeight": 540,
+        "width": 1280,
+        "height": 800,
+        "minWidth": 900,
+        "minHeight": 600,
+        "center": true,
         "resizable": true,
         "decorations": true
       },
@@ -25,13 +26,14 @@
         "label": "hud",
         "title": "Aura HUD",
         "url": "hud.html",
-        "width": 220,
-        "height": 220,
+        "width": 310,
+        "height": 340,
         "resizable": false,
         "decorations": false,
         "transparent": true,
         "alwaysOnTop": true,
-        "visible": false
+        "skipTaskbar": true,
+        "visible": true
       }
     ],
     "security": {

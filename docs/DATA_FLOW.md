@@ -80,25 +80,30 @@ sequenceDiagram
     participant Tool as Allowlisted Tool Handler
     participant DB as SQLite Audit Log
 
-    Note over API: Model proposes structured JSON tool call
-    API->>API: Validate tool name against static allowlist
-    API->>API: Validate arguments via Pydantic schema
-    API->>API: Canonicalize paths & compute SHA-256 action_hash
-    API->>API: Assign deterministic Risk Tier (0-3)
-    API->>DB: Record proposal (status = PENDING_APPROVAL)
-    API-->>Host: Return action preview + approval_id + risk_tier
-    Host-->>UI: Display risk badge, exact target & impact
-    User->>UI: Click Approve (or typed confirm for Tier 3 in Main)
-    UI->>Host: IPC submit_approval(approval_id, decision)
-    Host->>API: POST /api/approvals/decide (Bearer session_token)
-    API->>API: Verify UI surface allowed for risk tier
-    API->>API: Issue single-use, short-lived ticket bound to action_hash
-    API->>API: Consume ticket (mark used atomically)
-    API->>Tool: Execute typed handler (shell=False)
-    Tool-->>API: Structured result
-    API->>DB: Append audit event (decision, hash, outcome)
-    API-->>Host: Return sanitized result
-    Host-->>UI: Show completion & audit entry
+    Note over API: Tool proposal arrives (API POST /api/tools/propose)
+    API->>API: Validate tool name against static allowlist (unknown -> blocked + audited)
+    API->>API: Validate arguments via Pydantic (extra="forbid") & sandbox path rules
+    API->>API: Compute canonical SHA-256 action_hash (tool, canonical args, tier, nonce)
+    API->>API: Deterministic PolicyEngine assigns Risk Tier (0-3)
+    alt Tier 3 / Blocked / Invalid Surface
+        API->>DB: Append tool_blocked audit event
+        API-->>Host: status="blocked"
+    else Tier 0 / Tier 1 Allowlisted Read-Only
+        API->>Tool: Execute typed handler & record start/complete audit events
+        API-->>Host: status="executed" + result
+    else Tier 2 Sensitive (Main Window only)
+        API->>DB: Save proposal (session_id=sha256(token), status=pending)
+        API-->>Host: Return ApprovalPreview (redacted params, target, reversibility, expiry)
+        User->>UI: Click Approve or Reject in Main Window (HUD commands rejected)
+        UI->>Host: IPC aura_decide_approval (Rust hardcodes surface="main")
+        Host->>API: POST /api/approvals/decide (Bearer session_token)
+        API->>API: Verify session_id, surface, action_hash, expiry & revalidate path/args
+        API->>DB: Atomically mark approved -> insert consumed ticket -> mark executed
+        API->>Tool: Execute typed handler (O_CREAT|O_EXCL, no overwrite, no shell)
+        Tool-->>API: Structured result
+        API->>DB: Append redacted audit events (granted, started, completed/failed)
+        API-->>Host: Return ApprovalDecisionResponse
+    end
 ```
 
 **Key guarantee:** If arguments change, the ticket expires, the ticket was already used, or Tier 2/3 confirmation is sent from the HUD/remote device, the backend **rejects execution** and logs the blocked attempt.

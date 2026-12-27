@@ -13,6 +13,8 @@ dependencies = [
     "uvicorn==0.58.0",
     "pydantic==2.14.4",
     "pydantic-settings==2.16.4",
+    "sqlcipher3==0.7.0",
+    "sherpa-onnx==2.0.4",
 ]
 
 [project.optional-dependencies]

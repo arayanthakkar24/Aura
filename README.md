@@ -2,7 +2,14 @@
 
 A local-first, privacy-first personal AI assistant for Windows 11 desktop (with a planned paired Android companion in a later phase).
 
-> **Status:** Initial repository scaffold (Phase 1 baseline). No packages have been installed and no runtime code has been executed yet.
+> **Status:** Phase 2 core desktop app implemented & verified (`MockProvider`, ephemeral bearer auth over stdin pipe, dual Main + HUD windows, SQLite foundation tested on disposable DBs; live storage stays session-only pending encryption decision `D-1`).
+
+## Run Locally (Phase 2 — No AI Model Required)
+```powershell
+cd A:\Projects\Aura\apps\desktop
+npm run tauri dev
+```
+The Tauri Rust host automatically spawns `services/backend/.venv/Scripts/python.exe -m app.server` on `127.0.0.1` and injects a fresh 256-bit bearer token over an anonymous stdin pipe.
 
 ## Principles
 - **Local-first & zero paid API dependency:** Core chat, memory, and policies run locally on `127.0.0.1`.

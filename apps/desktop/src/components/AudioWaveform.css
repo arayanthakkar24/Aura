@@ -1,0 +1,77 @@
+.aura-waveform {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  height: 28px;
+  padding: 0 6px;
+}
+
+.aura-waveform.compact {
+  height: 18px;
+  gap: 2px;
+}
+
+.wave-bar {
+  width: 2.5px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #e0f2fe 0%, #38bdf8 52%, #6366f1 100%);
+  transform: scaleY(0.24);
+  opacity: 0.45;
+  transform-origin: center;
+}
+
+.aura-waveform[data-state='idle'] .wave-bar {
+  animation: waveIdle 2.8s ease-in-out infinite;
+}
+
+.aura-waveform[data-state='listening'] .wave-bar {
+  opacity: 0.92;
+  animation: waveActive 0.85s ease-in-out infinite;
+}
+
+.aura-waveform[data-state='speaking'] .wave-bar {
+  opacity: 0.95;
+  background: linear-gradient(180deg, #ccfbf1 0%, #2dd4bf 55%, #38bdf8 100%);
+  animation: waveSpeak 0.72s ease-in-out infinite;
+}
+
+.aura-waveform[data-state='thinking'] .wave-bar,
+.aura-waveform[data-state='processing'] .wave-bar {
+  opacity: 0.78;
+  background: linear-gradient(180deg, #e0e7ff 0%, #818cf8 55%, #22d3ee 100%);
+  animation: waveThink 1.15s ease-in-out infinite;
+}
+
+.aura-waveform[data-state='error'] .wave-bar {
+  background: #fb7185;
+  transform: scaleY(0.22);
+  opacity: 0.72;
+}
+
+.aura-waveform[data-state='offline'] .wave-bar {
+  background: #64748b;
+  transform: scaleY(0.16);
+  opacity: 0.32;
+}
+
+@keyframes waveIdle {
+  0%, 100% { transform: scaleY(0.22); opacity: 0.35; }
+  50% { transform: scaleY(0.42); opacity: 0.58; }
+}
+
+@keyframes waveActive {
+  0%, 100% { transform: scaleY(0.28); }
+  50% { transform: scaleY(1); }
+}
+
+@keyframes waveSpeak {
+  0%, 100% { transform: scaleY(0.32); }
+  40% { transform: scaleY(0.96); }
+  75% { transform: scaleY(0.5); }
+}
+
+@keyframes waveThink {
+  0%, 100% { transform: scaleY(0.25); opacity: 0.45; }
+  50% { transform: scaleY(0.72); opacity: 0.95; }
+}

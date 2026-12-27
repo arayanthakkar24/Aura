@@ -13,12 +13,111 @@
       "type": "string",
       "enum": ["main", "hud"]
     },
+    "MessageRole": {
+      "type": "string",
+      "enum": ["user", "assistant", "system"]
+    },
     "HealthResponse": {
       "type": "object",
       "required": ["status"],
       "additionalProperties": false,
       "properties": {
         "status": { "type": "string", "const": "ok" }
+      }
+    },
+    "ProviderState": {
+      "type": "string",
+      "enum": [
+        "ollama_connected",
+        "model_loaded",
+        "generating",
+        "offline",
+        "model_unavailable",
+        "mock_active"
+      ]
+    },
+    "SystemStatusResponse": {
+      "type": "object",
+      "required": [
+        "status",
+        "provider",
+        "local_mode",
+        "persistence_mode",
+        "encryption_decision",
+        "cloud_enabled",
+        "telemetry_enabled",
+        "allow_shell_exec"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "type": "string", "const": "ok" },
+        "provider": { "type": "string" },
+        "provider_state": { "$ref": "#/$defs/ProviderState" },
+        "model_name": { "type": ["string", "null"] },
+        "model_loaded": { "type": "boolean" },
+        "fallback_active": { "type": "boolean" },
+        "provider_detail": { "type": "string" },
+        "local_mode": { "type": "boolean" },
+        "persistence_mode": { "type": "string", "enum": ["ephemeral-memory", "sqlite"] },
+        "encryption_decision": { "type": "string", "enum": ["pending-D1", "sqlcipher", "os-protected"] },
+        "cloud_enabled": { "type": "boolean", "const": false },
+        "telemetry_enabled": { "type": "boolean", "const": false },
+        "allow_shell_exec": { "type": "boolean", "const": false }
+      }
+    },
+    "ConversationSummary": {
+      "type": "object",
+      "required": ["id", "title", "created_at", "updated_at", "message_count"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "title": { "type": "string", "maxLength": 200 },
+        "created_at": { "type": "string" },
+        "updated_at": { "type": "string" },
+        "message_count": { "type": "integer", "minimum": 0 }
+      }
+    },
+    "CreateConversationRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "title": { "type": "string", "maxLength": 200 }
+      }
+    },
+    "MessageRecord": {
+      "type": "object",
+      "required": ["id", "conversation_id", "role", "content", "provider", "created_at"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string" },
+        "conversation_id": { "type": "string" },
+        "role": { "$ref": "#/$defs/MessageRole" },
+        "content": { "type": "string" },
+        "provider": { "type": "string" },
+        "created_at": { "type": "string" }
+      }
+    },
+    "ConversationListResponse": {
+      "type": "object",
+      "required": ["conversations"],
+      "additionalProperties": false,
+      "properties": {
+        "conversations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ConversationSummary" }
+        }
+      }
+    },
+    "ConversationHistoryResponse": {
+      "type": "object",
+      "required": ["conversation", "messages"],
+      "additionalProperties": false,
+      "properties": {
+        "conversation": { "$ref": "#/$defs/ConversationSummary" },
+        "messages": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/MessageRecord" }
+        }
       }
     },
     "ChatRequest": {
@@ -28,7 +127,8 @@
       "properties": {
         "conversation_id": { "type": "string", "minLength": 1, "maxLength": 128 },
         "message": { "type": "string", "minLength": 1, "maxLength": 32768 },
-        "surface": { "$ref": "#/$defs/WindowSurface" }
+        "surface": { "$ref": "#/$defs/WindowSurface" },
+        "request_id": { "type": ["string", "null"], "maxLength": 128 }
       }
     },
     "ChatResponse": {
@@ -40,21 +140,157 @@
         "message_id": { "type": "string" },
         "reply": { "type": "string" },
         "provider": { "type": "string" },
-        "pending_approval_ids": { "type": "array", "items": { "type": "string" } }
+        "pending_approval_ids": { "type": "array", "items": { "type": "string" } },
+        "tool_proposals": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ToolProposalResponse" }
+        }
+      }
+    },
+    "ChatCancelRequest": {
+      "type": "object",
+      "required": ["request_id"],
+      "additionalProperties": false,
+      "properties": {
+        "request_id": { "type": "string", "minLength": 1, "maxLength": 128 }
+      }
+    },
+    "ChatCancelResponse": {
+      "type": "object",
+      "required": ["request_id", "cancelled"],
+      "additionalProperties": false,
+      "properties": {
+        "request_id": { "type": "string" },
+        "cancelled": { "type": "boolean" }
+      }
+    },
+    "SettingsSummaryResponse": {
+      "type": "object",
+      "required": [
+        "provider",
+        "data_dir_planned",
+        "persistence_mode",
+        "encryption_decision",
+        "cloud_enabled",
+        "telemetry_enabled",
+        "allow_shell_exec",
+        "loopback_only",
+        "auth_required"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "provider": { "type": "string" },
+        "data_dir_planned": { "type": "string" },
+        "persistence_mode": { "type": "string" },
+        "encryption_decision": { "type": "string" },
+        "cloud_enabled": { "type": "boolean" },
+        "telemetry_enabled": { "type": "boolean" },
+        "allow_shell_exec": { "type": "boolean" },
+        "loopback_only": { "type": "boolean" },
+        "auth_required": { "type": "boolean" }
+      }
+    },
+    "ToolDescriptor": {
+      "type": "object",
+      "required": [
+        "tool_id",
+        "description",
+        "risk_tier",
+        "allowed_params",
+        "input_schema",
+        "reversibility",
+        "available",
+        "blocked_by_policy"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "tool_id": { "type": "string" },
+        "description": { "type": "string" },
+        "risk_tier": { "$ref": "#/$defs/RiskTier" },
+        "allowed_params": { "type": "array", "items": { "type": "string" } },
+        "input_schema": { "type": "object" },
+        "reversibility": { "type": "string" },
+        "available": { "type": "boolean" },
+        "blocked_by_policy": { "type": "boolean" }
+      }
+    },
+    "ToolListResponse": {
+      "type": "object",
+      "required": ["tools"],
+      "additionalProperties": false,
+      "properties": {
+        "tools": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ToolDescriptor" }
+        }
+      }
+    },
+    "ToolProposalRequest": {
+      "type": "object",
+      "required": ["tool_name"],
+      "additionalProperties": false,
+      "properties": {
+        "tool_name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "arguments": { "type": "object" },
+        "conversation_id": { "type": ["string", "null"], "maxLength": 128 },
+        "surface": { "$ref": "#/$defs/WindowSurface" }
       }
     },
     "ApprovalPreview": {
       "type": "object",
-      "required": ["approval_id", "tool_name", "summary", "risk_tier", "action_hash", "expires_at", "requires_main_window"],
+      "required": [
+        "approval_id",
+        "tool_name",
+        "summary",
+        "target",
+        "parameters",
+        "expected_effect",
+        "reversibility",
+        "potential_consequences",
+        "risk_tier",
+        "action_hash",
+        "expires_at",
+        "requires_main_window"
+      ],
       "additionalProperties": false,
       "properties": {
         "approval_id": { "type": "string", "minLength": 1 },
         "tool_name": { "type": "string", "minLength": 1 },
         "summary": { "type": "string" },
+        "target": { "type": "string" },
+        "parameters": { "type": "object" },
+        "expected_effect": { "type": "string" },
+        "reversibility": { "type": "string" },
+        "potential_consequences": { "type": "string" },
         "risk_tier": { "$ref": "#/$defs/RiskTier" },
         "action_hash": { "type": "string", "minLength": 64, "maxLength": 64 },
         "expires_at": { "type": "string", "format": "date-time" },
         "requires_main_window": { "type": "boolean" }
+      }
+    },
+    "ToolProposalResponse": {
+      "type": "object",
+      "required": ["status", "tool_name", "risk_tier", "action_hash"],
+      "additionalProperties": false,
+      "properties": {
+        "status": { "type": "string", "enum": ["executed", "pending_approval", "blocked"] },
+        "tool_name": { "type": "string" },
+        "risk_tier": { "$ref": "#/$defs/RiskTier" },
+        "action_hash": { "type": "string" },
+        "result": { "type": ["object", "null"] },
+        "approval_preview": { "anyOf": [{ "$ref": "#/$defs/ApprovalPreview" }, { "type": "null" }] },
+        "reason": { "type": ["string", "null"] }
+      }
+    },
+    "PendingApprovalsResponse": {
+      "type": "object",
+      "required": ["approvals"],
+      "additionalProperties": false,
+      "properties": {
+        "approvals": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/ApprovalPreview" }
+        }
       }
     },
     "ApprovalDecisionRequest": {
@@ -62,10 +298,52 @@
       "required": ["approval_id", "decision", "action_hash", "surface"],
       "additionalProperties": false,
       "properties": {
-        "approval_id": { "type": "string" },
+        "approval_id": { "type": "string", "minLength": 1, "maxLength": 128 },
         "decision": { "type": "string", "enum": ["approve", "deny"] },
         "action_hash": { "type": "string", "minLength": 64, "maxLength": 64 },
         "surface": { "$ref": "#/$defs/WindowSurface" }
+      }
+    },
+    "ApprovalDecisionResponse": {
+      "type": "object",
+      "required": ["approval_id", "status", "tool_name", "risk_tier"],
+      "additionalProperties": false,
+      "properties": {
+        "approval_id": { "type": "string" },
+        "status": { "type": "string", "enum": ["executed", "rejected", "expired", "failed"] },
+        "tool_name": { "type": "string" },
+        "risk_tier": { "$ref": "#/$defs/RiskTier" },
+        "ticket_id": { "type": ["string", "null"] },
+        "result": { "type": ["object", "null"] },
+        "error": { "type": ["string", "null"] }
+      }
+    },
+    "AuditEventRecord": {
+      "type": "object",
+      "required": ["id", "ts", "event_type", "result_status", "metadata"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "integer" },
+        "ts": { "type": "string" },
+        "event_type": { "type": "string" },
+        "tool_name": { "type": ["string", "null"] },
+        "risk_tier": { "type": ["integer", "null"] },
+        "action_hash": { "type": ["string", "null"] },
+        "ticket_id": { "type": ["string", "null"] },
+        "decision": { "type": ["string", "null"] },
+        "result_status": { "type": "string" },
+        "metadata": { "type": "object" }
+      }
+    },
+    "AuditListResponse": {
+      "type": "object",
+      "required": ["events"],
+      "additionalProperties": false,
+      "properties": {
+        "events": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/AuditEventRecord" }
+        }
       }
     },
     "HardwareStatus": {

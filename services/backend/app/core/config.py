@@ -22,8 +22,15 @@ class AuraSettings(BaseSettings):
     data_dir: Path = Path(r"A:\AuraData")
     models_dir: Path = Path(r"A:\AuraModels")
     sqlite_filename: str = "aura.db"
-    provider: Literal["mock", "ollama"] = "mock"
+    provider: Literal["auto", "mock", "ollama"] = "auto"
     ollama_host: str = "http://127.0.0.1:11434"
+    ollama_model: Literal["qwen3:1.7b"] = "qwen3:1.7b"
+    ollama_num_ctx: int = Field(default=4096, ge=512, le=4096)
+    ollama_num_gpu: int = Field(default=0, ge=0, le=0)
+    ollama_think: bool = False
+    ollama_keep_alive: str = "5m"
+    ollama_temperature: float = Field(default=0.3, ge=0.0, le=1.0)
+    ollama_timeout_seconds: float = Field(default=60.0, ge=5.0, le=180.0)
     cloud_enabled: Literal[False] = False
     telemetry_enabled: Literal[False] = False
     ticket_ttl_seconds: int = Field(default=90, ge=15, le=300)

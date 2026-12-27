@@ -1,0 +1,230 @@
+.aura-core {
+  --core-primary: #38bdf8;
+  --core-secondary: #6366f1;
+  --core-accent: #8b5cf6;
+  --core-highlight: #e0f2fe;
+  --core-glow: rgba(34, 211, 238, 0.45);
+  --core-ring-a: rgba(56, 189, 248, 0.72);
+  --core-ring-b: rgba(139, 92, 246, 0.56);
+
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 999px;
+  isolation: isolate;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.aura-core[data-state='listening'] {
+  --core-primary: #22d3ee;
+  --core-secondary: #0284c7;
+  --core-glow: rgba(34, 211, 238, 0.68);
+  --core-ring-a: rgba(103, 232, 249, 0.92);
+  --core-ring-b: rgba(56, 189, 248, 0.75);
+}
+
+.aura-core[data-state='thinking'] {
+  --core-primary: #38bdf8;
+  --core-secondary: #4f46e5;
+  --core-glow: rgba(99, 102, 241, 0.62);
+  --core-ring-a: rgba(125, 211, 252, 0.88);
+  --core-ring-b: rgba(167, 139, 250, 0.88);
+}
+
+.aura-core[data-state='processing'] {
+  --core-primary: #60a5fa;
+  --core-secondary: #7c3aed;
+  --core-glow: rgba(124, 58, 237, 0.6);
+  --core-ring-a: rgba(196, 181, 253, 0.85);
+  --core-ring-b: rgba(34, 211, 238, 0.85);
+}
+
+.aura-core[data-state='speaking'] {
+  --core-primary: #2dd4bf;
+  --core-secondary: #38bdf8;
+  --core-glow: rgba(45, 212, 191, 0.62);
+  --core-ring-a: rgba(94, 234, 212, 0.9);
+  --core-ring-b: rgba(56, 189, 248, 0.72);
+}
+
+.aura-core[data-state='error'] {
+  --core-primary: #fb7185;
+  --core-secondary: #9f1239;
+  --core-highlight: #ffe4e6;
+  --core-glow: rgba(251, 113, 133, 0.44);
+  --core-ring-a: rgba(253, 164, 175, 0.76);
+  --core-ring-b: rgba(244, 63, 94, 0.45);
+}
+
+.aura-core[data-state='offline'] {
+  --core-primary: #475569;
+  --core-secondary: #1e293b;
+  --core-highlight: #94a3b8;
+  --core-glow: rgba(71, 85, 105, 0.22);
+  --core-ring-a: rgba(148, 163, 184, 0.28);
+  --core-ring-b: rgba(71, 85, 105, 0.24);
+}
+
+.aura-core-ambient {
+  position: absolute;
+  inset: 2%;
+  border-radius: 999px;
+  background:
+    radial-gradient(circle, var(--core-glow) 0%, rgba(79, 70, 229, 0.14) 38%, transparent 69%);
+  filter: blur(18px);
+  z-index: 0;
+  animation: coreAmbient 5.2s ease-in-out infinite;
+}
+
+.aura-core-cloud {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.aura-core-rings {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  z-index: 2;
+  overflow: visible;
+  pointer-events: none;
+  filter: drop-shadow(0 0 8px var(--core-glow));
+}
+
+.aura-core[data-state='offline'] .aura-core-rings {
+  filter: none;
+  opacity: 0.48;
+}
+
+.ring-a {
+  transform-origin: 200px 200px;
+  animation: coreSpinCW 38s linear infinite;
+}
+
+.ring-b {
+  transform-origin: 200px 200px;
+  animation: coreSpinCCW 22s linear infinite;
+}
+
+.ring-c {
+  transform-origin: 200px 200px;
+  animation: coreSpinCW 15s linear infinite;
+}
+
+.ring-d {
+  transform-origin: 200px 200px;
+  animation: coreSpinCCW 11s linear infinite;
+}
+
+.aura-core[data-state='thinking'] .ring-a,
+.aura-core[data-state='processing'] .ring-a { animation-duration: 12s; }
+.aura-core[data-state='thinking'] .ring-b,
+.aura-core[data-state='processing'] .ring-b { animation-duration: 7s; }
+.aura-core[data-state='thinking'] .ring-c,
+.aura-core[data-state='processing'] .ring-c { animation-duration: 5s; }
+.aura-core[data-state='thinking'] .ring-d,
+.aura-core[data-state='processing'] .ring-d { animation-duration: 3.4s; }
+
+.aura-core[data-state='listening'] .ring-b,
+.aura-core[data-state='speaking'] .ring-c { animation-duration: 8s; }
+
+.aura-core[data-state='error'] .ring-a,
+.aura-core[data-state='error'] .ring-b,
+.aura-core[data-state='error'] .ring-c,
+.aura-core[data-state='error'] .ring-d,
+.aura-core[data-state='offline'] .ring-a,
+.aura-core[data-state='offline'] .ring-b,
+.aura-core[data-state='offline'] .ring-c,
+.aura-core[data-state='offline'] .ring-d {
+  animation: none;
+}
+
+/* Deep volumetric inner nucleus sitting inside the 3D particle cloud */
+.aura-core-nucleus {
+  position: relative;
+  width: 24%;
+  height: 24%;
+  border-radius: 999px;
+  z-index: 4;
+  background:
+    radial-gradient(circle at 36% 32%, rgba(255, 255, 255, 0.92) 0%, var(--core-highlight) 18%, var(--core-primary) 50%, var(--core-secondary) 86%, rgba(4, 9, 20, 0.9) 100%);
+  box-shadow:
+    0 0 24px var(--core-glow),
+    0 0 60px var(--core-glow),
+    inset 0 0 14px rgba(255, 255, 255, 0.45);
+  animation: coreNucleus 3.6s ease-in-out infinite;
+}
+
+.aura-core[data-state='listening'] .aura-core-nucleus { animation: corePulseFast 1.3s ease-in-out infinite; }
+.aura-core[data-state='speaking'] .aura-core-nucleus { animation: coreSpeak 0.95s ease-in-out infinite; }
+.aura-core[data-state='thinking'] .aura-core-nucleus,
+.aura-core[data-state='processing'] .aura-core-nucleus { animation: coreThink 1.4s ease-in-out infinite; }
+.aura-core[data-state='offline'] .aura-core-nucleus,
+.aura-core[data-state='error'] .aura-core-nucleus { animation: none; }
+
+.aura-core-ripple {
+  position: absolute;
+  inset: 26%;
+  border-radius: 999px;
+  border: 1px solid var(--core-ring-a);
+  opacity: 0;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.aura-core[data-state='listening'] .aura-core-ripple,
+.aura-core[data-state='speaking'] .aura-core-ripple {
+  animation: coreRipple 2.2s ease-out infinite;
+}
+
+.aura-core[data-state='listening'] .aura-core-ripple.r2,
+.aura-core[data-state='speaking'] .aura-core-ripple.r2 {
+  animation-delay: 1.1s;
+}
+
+@keyframes coreSpinCW {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes coreSpinCCW {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes coreAmbient {
+  0%, 100% { opacity: 0.72; transform: scale(0.95); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+
+@keyframes coreNucleus {
+  0%, 100% { transform: scale(0.96); opacity: 0.94; }
+  50% { transform: scale(1.05); opacity: 1; }
+}
+
+@keyframes corePulseFast {
+  0%, 100% { transform: scale(0.94); }
+  50% { transform: scale(1.14); }
+}
+
+@keyframes coreSpeak {
+  0%, 100% { transform: scale(0.97); }
+  30% { transform: scale(1.16); }
+  65% { transform: scale(1.02); }
+}
+
+@keyframes coreThink {
+  0%, 100% { transform: scale(0.88); filter: brightness(0.95); }
+  50% { transform: scale(1.08); filter: brightness(1.22); }
+}
+
+@keyframes coreRipple {
+  0% { transform: scale(0.75); opacity: 0.8; }
+  100% { transform: scale(1.78); opacity: 0; }
+}
