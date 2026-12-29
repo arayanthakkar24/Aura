@@ -43,6 +43,10 @@ const omniTarget = (process.env.OMNIROUTE_URL || 'http://127.0.0.1:20128')
 const omniKey = (process.env.OMNIROUTE_API_KEY || '').trim();
 
 export default defineConfig({
+  optimizeDeps: {
+    // Only scan the app entry; public/sentinel/index.html uses a CDN import map for three.js.
+    entries: ['index.html'],
+  },
   define: {
     'import.meta.env.VITE_ULTRON_CLOUD_MODEL': JSON.stringify(
       process.env.ULTRON_CLOUD_MODEL || process.env.OMNIROUTE_MODEL || 'ultron-free',

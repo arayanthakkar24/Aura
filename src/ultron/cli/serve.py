@@ -289,11 +289,41 @@ def serve(
     )
     resolved = get_engine(config, engine_key, model=selection_model)
     if resolved is None:
+        if engine_key is not None:
+            console.print(
+                "[red bold]No inference engine available.[/red bold]\n\n"
+                "Make sure an engine is running."
+            )
+            sys.exit(1)
+        from ultron.engine._stubs import InferenceEngine
+
+        class _UnconfiguredEngine(InferenceEngine):
+            """Placeholder so the app/HUD can start before an API key or Ollama is set up."""
+
+            engine_id = "unconfigured"
+            is_cloud = False
+            _msg = "No AI provider configured yet. Add an API key in Settings or start Ollama."
+
+            def generate(self, messages, *, model, temperature=0.7, max_tokens=1024, **kwargs):
+                return {"content": self._msg, "usage": {}}
+
+            async def stream(self, messages, *, model, temperature=0.7, max_tokens=1024, **kwargs):
+                yield self._msg
+
+            def list_models(self):
+                return ["unconfigured"]
+
+            def health(self):
+                return True
+
+            def can_serve(self, model: str) -> bool:
+                return True
+
         console.print(
-            "[red bold]No inference engine available.[/red bold]\n\n"
-            "Make sure an engine is running."
+            "[yellow]No inference engine reachable yet; starting in setup mode.[/yellow]\n"
+            "Add an API key in Settings or start Ollama/OmniRoute to enable chat."
         )
-        sys.exit(1)
+        resolved = ("unconfigured", _UnconfiguredEngine())
 
     engine_name, engine = resolved
 

@@ -324,6 +324,13 @@ def ensure_services() -> list[str]:
             port,
             HUD_PORT,
         )
+    # Wait briefly for OmniRoute to bind before starting the server, otherwise
+    # `ultron serve` probes port 20128 too early and exits with "No inference engine".
+    if want_omni:
+        for _ in range(45):
+            if _port_open(20128):
+                break
+            time.sleep(1)
     # The server runs straight from Ultron's own Python: `ultron gui` would start it
     # through `uv`, which isn't installed everywhere ("uv is required"), so the HUD
     # alone goes through `ultron gui --no-server`.
