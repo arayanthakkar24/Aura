@@ -60,32 +60,7 @@ class UpdatePlugin(private val activity: Activity) : Plugin(activity) {
 
     @Command
     fun get(invoke: Invoke) {
-        val a = invoke.parseArgs(UpdateArgs::class.java)
-        if (!UpdateRules.allowed(a.url, a.sha256)) return invoke.reject("That isn't an Ultron update.")
-        work.execute {
-            val part = File(activity.cacheDir, "update/Ultron.part")
-            try {
-                val id = fetch(a.url, a.mb) { percent -> a.onData.send(JSObject().apply { put("percent", percent) }) }
-                // Checked in the private copy, so nothing can change it afterwards.
-                val sha = MessageDigest.getInstance("SHA-256")
-                part.parentFile?.mkdirs()
-                DigestInputStream(ParcelFileDescriptor.AutoCloseInputStream(downloads.openDownloadedFile(id)), sha).use { from ->
-                    part.outputStream().use { from.copyTo(it) }
-                }
-                downloads.remove(id)
-                val mine = activity.packageManager.getPackageInfo(activity.packageName, 0)
-                if (sha.digest().joinToString("") { "%02x".format(it) } != a.sha256 || newer(part, mine) == null || !part.renameTo(file)) {
-                    return@execute invoke.reject("The download was damaged. Please try again.")
-                }
-                invoke.resolve()
-            } catch (_: PhoneFull) {
-                invoke.reject("Your phone is almost full. Free some space and try again.")
-            } catch (_: Exception) {
-                invoke.reject("The download stopped. Check your internet and try again.")
-            } finally {
-                part.delete()
-            }
-        }
+        invoke.reject("Updates are disabled in this build.")
     }
 
     private class PhoneFull : IOException()
@@ -138,20 +113,10 @@ class UpdatePlugin(private val activity: Activity) : Plugin(activity) {
 
     private fun Cursor.num(column: String) = getLong(getColumnIndexOrThrow(column))
 
-    /** Android shows its own install screen. The first time, it asks to allow installs from Ultron. */
+    /** Auto-updater disabled in this build. */
     @Command
     fun install(invoke: Invoke) {
-        if (newer(file, activity.packageManager.getPackageInfo(activity.packageName, 0)) == null) return invoke.reject("Please download the update again.")
-        try {
-            activity.startActivity(
-                Intent(Intent.ACTION_VIEW)
-                    .setDataAndType(FileProvider.getUriForFile(activity, "${activity.packageName}.fileprovider", file), "application/vnd.android.package-archive")
-                    .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK),
-            )
-            invoke.resolve()
-        } catch (_: Exception) {
-            invoke.reject("Your phone didn't open its installer.")
-        }
+        invoke.reject("Updates are disabled in this build.")
     }
 
     /** The app in that file, if it is a newer Ultron. */
@@ -162,10 +127,9 @@ class UpdatePlugin(private val activity: Activity) : Plugin(activity) {
 
 object UpdateRules {
     const val MAX = 300_000_000L
-    private val FROM = Regex("https://github\\.com/codeWithNitish01/OpenUltron/releases/download/android-v[0-9A-Za-z.-]+/[0-9A-Za-z.-]+\\.apk")
 
-    fun ours(url: String) = FROM.matches(url)
+    fun ours(_url: String) = false
 
-    /** Only this project's own Android releases, and only with the fingerprint GitHub gives for the file. */
-    fun allowed(url: String, sha256: String) = ours(url) && Regex("[0-9a-f]{64}").matches(sha256)
+    /** Auto-updater disabled in this build. */
+    fun allowed(_url: String, _sha256: String) = false
 }

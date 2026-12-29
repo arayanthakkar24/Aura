@@ -38,11 +38,9 @@ export function useUpdate(free: boolean) {
   }, []);
 
   useEffect(() => {
-    void check(false);
-    const back = () => document.visibilityState === 'visible' && void check(false);
-    document.addEventListener('visibilitychange', back);
-    return () => document.removeEventListener('visibilitychange', back);
-  }, [check]);
+    if (!onNativePhone()) return;
+    phoneApp().then((p) => setMine(p.version)).catch(() => {});
+  }, []);
 
   useEffect(() => {
     if (!asking || !free) return;
@@ -122,7 +120,7 @@ export function UpdateRow({ s }: { s: UpdateState }) {
     : s.step === 'loading' ? `Downloading ${s.update?.version}, ${s.percent}%`
     : found ? `${s.update?.version} is ready for you`
     : s.step === 'newest' ? 'You have the newest version'
-    : 'Ultron looks for updates by itself';
+    : 'Auto-updates are disabled';
   return (
     <div className={`up-row ${found ? 'on' : ''}`}>
       <style>{CSS}</style>
