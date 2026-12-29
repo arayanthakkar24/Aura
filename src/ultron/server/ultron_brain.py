@@ -3053,6 +3053,35 @@ class _VoicePrefsRequest(BaseModel):
     fx: float | None = None
 
 
+class _IdlePrefsRequest(BaseModel):
+    enabled: bool | None = None
+    minutes: int | None = None
+    quiet_enabled: bool | None = None
+    quiet_start: str | None = None
+    quiet_end: str | None = None
+    message: str | None = None
+
+
+@ultron_router.get("/v1/ultron/idle")
+def ultron_idle_get(request: Request) -> dict[str, Any]:
+    """Return idle timer settings (off by default) and whether quiet hours are active."""
+    _check(request)
+    from ultron.core import idle_timer
+
+    prefs = idle_timer.get_idle_prefs()
+    return {"prefs": prefs, "quiet_now": idle_timer.is_quiet_hours(prefs)}
+
+
+@ultron_router.post("/v1/ultron/idle")
+def ultron_idle_save(req: _IdlePrefsRequest, request: Request) -> dict[str, Any]:
+    """Persist idle timer and quiet hours settings."""
+    _check(request, json_body=True)
+    from ultron.core import idle_timer
+
+    prefs = idle_timer.save_idle_prefs(req.model_dump())
+    return {"prefs": prefs, "quiet_now": idle_timer.is_quiet_hours(prefs)}
+
+
 @ultron_router.get("/v1/ultron/voices")
 def ultron_voices_list(request: Request) -> dict[str, Any]:
     """Return available male/female voices, regional language pairs, and saved choice."""

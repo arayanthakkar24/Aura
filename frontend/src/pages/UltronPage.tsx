@@ -1661,6 +1661,59 @@ export function UltronPage() {
     updates.open ? updates.close() : showNews ? closeNews() : pilotCard ? setPilotCard(null) : scan ? setScan(false) : setup === 'start' ? closeSetup() : setup ? setSetup('start') : showSettings ? goSettings(pageBefore(settingsPage)) : sheet ? setSheet(null) : setVision(false),
   );
 
+  // Step 5: optional idle check-in (OFF by default, respects quiet hours).
+  useEffect(() => {
+    if (onPhone()) return;
+    let lastActive = Date.now();
+    const bump = () => {
+      lastActive = Date.now();
+    };
+    const events = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+    events.forEach((ev) => window.addEventListener(ev, bump, { passive: true }));
+    const inQuiet = (start: string, end: string) => {
+      const toMin = (s: string) => {
+        const [h, m] = s.split(':').map(Number);
+        return (h || 0) * 60 + (m || 0);
+      };
+      const a = toMin(start);
+      const b = toMin(end);
+      if (a === b) return false;
+      const now = new Date();
+      const cur = now.getHours() * 60 + now.getMinutes();
+      return a < b ? cur >= a && cur < b : cur >= a || cur < b;
+    };
+    const timer = window.setInterval(async () => {
+      if (phase !== 'idle') {
+        lastActive = Date.now();
+        return;
+      }
+      try {
+        const r = await fetch(hub() + '/v1/ultron/idle', { headers: authHeaders() });
+        if (!r.ok) return;
+        const { prefs, quiet_now } = await r.json();
+        if (!prefs?.enabled) return;
+        if (quiet_now || (prefs.quiet_enabled && inQuiet(prefs.quiet_start, prefs.quiet_end))) return;
+        const waitMs = Math.max(1, Number(prefs.minutes) || 30) * 60_000;
+        if (Date.now() - lastActive < waitMs) return;
+        lastActive = Date.now();
+        const msg = String(prefs.message || 'Hey, still around? Let me know if you need anything.');
+        setLog((l) => [...l, { role: 'ultron', text: msg }]);
+        const blob = await ultronSpeech(msg);
+        const url = URL.createObjectURL(blob);
+        const el = new Audio(url);
+        el.onended = () => URL.revokeObjectURL(url);
+        el.onerror = () => URL.revokeObjectURL(url);
+        await el.play().catch(() => URL.revokeObjectURL(url));
+      } catch {
+        // Silent best-effort check-in.
+      }
+    }, 30_000);
+    return () => {
+      window.clearInterval(timer);
+      events.forEach((ev) => window.removeEventListener(ev, bump));
+    };
+  }, [phase]);
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const typing = (e.target as HTMLElement)?.closest('input, textarea, select, .jv-tools, .jv-toolbtn');
