@@ -152,7 +152,7 @@ export function Sidebar() {
             {modelLoading ? (
               <Loader2 size={14} className="animate-spin" style={{ color: 'var(--color-accent)' }} />
             ) : (
-              <Cpu size={14} />
+              <img src="/aura-logo.png" alt="Aura" className="w-4 h-4 rounded-sm flex-none" />
             )}
             <div className="flex-1 min-w-0">
               <span

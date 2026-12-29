@@ -208,11 +208,11 @@ export function buildIssueBody(
     lines.push(redactSecrets(formatConsoleEntries(opts.consoleEntries || getConsoleEntries()).slice(0, 12000)));
     lines.push('```');
   }
-  lines.push('', '---', '_Reported from the Ultron HUD error panel._');
+  lines.push('', '---', '_Reported from the Aura error panel._');
   return lines.join('\n');
 }
 
-export const ISSUE_NEW_URL = 'https://github.com/codeWithNitish01/OpenUltron/issues/new';
+export const ISSUE_NEW_URL = '';
 
 /** GitHub stops accepting a prefilled body well before this (a long URL 414s). */
 export const ISSUE_URL_BUDGET = 6000;

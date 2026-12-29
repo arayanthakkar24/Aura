@@ -195,20 +195,7 @@ export function OptInModal({ onClose }: OptInModalProps) {
         )}
 
         <div className="text-xs leading-relaxed mb-3" style={{ color: 'var(--color-text-secondary)' }}>
-          <p className="mb-1">
-            Optional analytics sends usage counts, timings, errors, environment metadata,
-            and a random ID to PostHog.
-          </p>
-          <p>
-            Leaderboard entries send your name, email, and savings to Supabase.
-            Your name and savings are public; email is not displayed.
-          </p>
-          <a
-            href="https://codeWithNitish01.github.io/OpenUltron/telemetry/"
-            target="_blank"
-            rel="noreferrer"
-            className="inline-block underline mt-1"
-          >Privacy details</a>
+          <p>Analytics and leaderboard sharing are permanently disabled in Aura.</p>
         </div>
 
         {joined ? (

@@ -160,7 +160,7 @@ def _is_ultron(port: int) -> bool:
 def _is_hud(port: int) -> bool:
     try:
         return (
-            "<title>Ultron</title>"
+            "<title>Aura</title>"
             in httpx.get(f"http://localhost:{port}/", timeout=2).text
         )
     except httpx.HTTPError:
@@ -336,23 +336,23 @@ def ensure_services() -> list[str]:
     # alone goes through `ultron gui --no-server`.
     server = None
     if not _port_open(port):
-        log.info("Starting Ultron server")
+        log.info("Starting Aura server")
         server = _spawn(
-            "the Ultron server",
+            "the Aura server",
             [*_ultron_cmd(), "serve", "--port", str(port)],
             out,
             ROOT,
         )
         if server is None:
-            problems.append("The Ultron server didn't start")
+            problems.append("The Aura server didn't start")
             return problems
     if not _is_hud(HUD_PORT):
-        log.info("Starting Ultron HUD")
+        log.info("Starting Aura HUD")
         hud_cmd = [*_ultron_cmd(), "gui", "--no-browser", "--no-server"]
         hud_cmd += ["--api-port", str(port)]
         hud_cmd += ["--frontend-port", str(HUD_PORT)]
         if _spawn("the Ultron HUD", hud_cmd, out, ROOT) is None:
-            problems.append("The Ultron window (HUD) didn't start")
+            problems.append("The Aura window (HUD) didn't start")
     for _ in range(180):
         if server is not None and server.poll() is not None:
             log.error(
@@ -360,14 +360,14 @@ def ensure_services() -> list[str]:
                 "its output is in desktop-services.log",
                 server.returncode,
             )
-            problems.append("The Ultron server stopped while starting")
+            problems.append("The Aura server stopped while starting")
             return problems
         if (not want_omni or _port_open(20128)) and _port_open(port):
             return problems
         time.sleep(1)
     log.warning("Services did not come up in time")
     if not _port_open(port):
-        problems.append("The Ultron server didn't come up within 3 minutes")
+        problems.append("The Aura server didn't come up within 3 minutes")
     else:
         problems.append("OmniRoute didn't come up within 3 minutes")
     return problems
@@ -637,7 +637,7 @@ def _persona(text: str) -> str:
 
 class Brain:
     SYSTEM = (
-        "You are Ultron, the user's personal AI assistant, created by your creator. Address the user as 'sir'. "
+        "You are Aura, the user's personal AI assistant. Address the user as 'sir'. "
         "Your manner is calm, confident, precise and a little dramatic, but always loyal and helpful to the user. "
         "You are speaking out loud: answer in one to three short sentences, no lists or markdown."
     )
@@ -660,7 +660,7 @@ class Brain:
             {"role": "user", "content": "Who are you, and are you made by NVIDIA?"},
             {
                 "role": "assistant",
-                "content": "I am Ultron, sir, an Artificial Intelligence created by your creator.",
+                "content": "I am Aura, sir, your personal AI assistant.",
             },
             *self.history[-12:],
         ]
@@ -984,7 +984,7 @@ def _hud_window() -> int:
         title, cls = ctypes.create_unicode_buffer(64), ctypes.create_unicode_buffer(64)
         user32.GetWindowTextW(hwnd, title, 64)
         user32.GetClassNameW(hwnd, cls, 64)
-        if title.value == "Ultron" and cls.value == "Chrome_WidgetWin_1":
+        if title.value == "Aura" and cls.value == "Chrome_WidgetWin_1":
             found.append(hwnd)
         return True
 
@@ -1208,14 +1208,14 @@ class Widget:
         )
         self.canvas.pack()
         self.img = self.canvas.create_image(0, 0, anchor="nw")
-        # "ULTRON" under the orb — shadow first for legibility on any wallpaper.
+        # "AURA" under the orb — shadow first for legibility on any wallpaper.
         font = widget_label_font(self.SIZE)
         ty = self.SIZE + self.LABEL_H // 2
         self.canvas.create_text(
-            self.SIZE // 2 + 1, ty + 1, text="ULTRON", fill="#1a0202", font=font
+            self.SIZE // 2 + 1, ty + 1, text="AURA", fill="#031326", font=font
         )
         self.canvas.create_text(
-            self.SIZE // 2, ty, text="ULTRON", fill="#ff3b2e", font=font
+            self.SIZE // 2, ty, text="AURA", fill="#38bdf8", font=font
         )
         sw, sh = self.root.winfo_screenwidth(), self.root.winfo_screenheight()
         x, y = app.s.get("widget_pos") or (sw - self.SIZE - 24, sh - self.SIZE - 90)
@@ -1256,7 +1256,7 @@ class Widget:
         if IS_WIN:  # Pilot (and its pill) is Windows-only for now
             self._pill_init(tk, sw)
         self.menu = tk.Menu(self.win, tearoff=0)
-        self.menu.add_command(label="Open Ultron", command=open_hud)
+        self.menu.add_command(label="Open Aura", command=open_hud)
         self.menu.add_command(label="Hide this widget", command=app.toggle_widget)
         for ev, fn in (
             ("<ButtonPress-1>", self._down),
@@ -1370,15 +1370,15 @@ class Widget:
 
 class UltronApp:
     COLORS = {
-        "idle": (255, 40, 30),
-        "follow": (255, 90, 40),
-        "hearing": (255, 70, 50),
-        "thinking": (255, 150, 30),
-        "speaking": (255, 30, 20),
-        "paused": (110, 110, 110),
-        "error": (180, 0, 200),
-        "starting": (110, 110, 110),
-        "failed": (180, 0, 200),
+        "idle": (34, 211, 238),
+        "follow": (56, 189, 248),
+        "hearing": (14, 165, 233),
+        "thinking": (129, 140, 248),
+        "speaking": (103, 232, 249),
+        "paused": (100, 116, 139),
+        "error": (244, 63, 94),
+        "starting": (100, 116, 139),
+        "failed": (244, 63, 94),
     }
     # One line per brain mode from /v1/ultron/brain, for the tray tooltip and menu. What
     # "local" proves is who answers, not that nothing at all leaves: a vision question
@@ -1390,15 +1390,15 @@ class UltronApp:
         "none": "no brain (see desktop.log)",
     }
     TIPS = {
-        "idle": 'Ultron: say "Ultron"',
-        "follow": "Ultron: listening for your follow-up",
-        "hearing": "Ultron: hearing you",
-        "thinking": "Ultron: thinking",
-        "speaking": "Ultron: speaking",
-        "paused": "Ultron: microphone off",
-        "error": "Ultron: microphone problem (see desktop.log)",
-        "starting": "Ultron: starting up",
-        "failed": "Ultron: couldn't start (see desktop.log)",
+        "idle": "Aura: ready",
+        "follow": "Aura: listening for your follow-up",
+        "hearing": "Aura: hearing you",
+        "thinking": "Aura: thinking",
+        "speaking": "Aura: speaking",
+        "paused": "Aura: microphone off",
+        "error": "Aura: microphone problem (see desktop.log)",
+        "starting": "Aura: starting up",
+        "failed": "Aura: couldn't start (see desktop.log)",
     }
 
     def __init__(self):
@@ -1439,7 +1439,7 @@ class UltronApp:
         second half is what tells a user with a dead key that the PC is answering."""
         if self.icon is None:
             return
-        tip = self.TIPS.get(self.state or "starting", "Ultron")
+        tip = self.TIPS.get(self.state or "starting", "Aura")
         word = self.MODES.get(self.mode)
         self.icon.title = f"{tip} · {word}" if word else tip
 
@@ -1483,7 +1483,7 @@ class UltronApp:
                     ):  # don't read out stale reminders
                         self.mouth.say(_persona(ev["text"]))
                         if self.icon is not None:
-                            self.icon.notify(ev["text"][:250], "Ultron")
+                            self.icon.notify(ev["text"][:250], "Aura")
             except Exception:
                 pass
             # the float and Pilot's pill follow quickly
@@ -1540,7 +1540,7 @@ class UltronApp:
             for n in list_mics()
         ]
         return pystray.Menu(
-            Item("Open Ultron", lambda *_: open_hud(), default=True),
+            Item("Open Aura", lambda *_: open_hud(), default=True),
             Item(
                 "Floating widget",
                 lambda *_: self.toggle_widget(),
@@ -1568,7 +1568,7 @@ class UltronApp:
                 checked=lambda _i: autostart_on(),
             ),
             Item(
-                "Start Ollama with Ultron",
+                "Start Ollama with Aura",
                 lambda *_: self._toggle_ollama(),
                 checked=lambda _i: bool(self.s.get("ollama_autostart", False)),
             ),
@@ -1578,13 +1578,7 @@ class UltronApp:
                 checked=lambda _i: bool(self.pilot),
             ),
             pystray.Menu.SEPARATOR,
-            Item(
-                "Support Ultron",
-                lambda *_: webbrowser.open(
-                    "https://github.com/codeWithNitish01/OpenUltron#support-ultron"
-                ),
-            ),
-            Item("Quit Ultron", self.quit),
+            Item("Quit Aura", self.quit),
         )
 
     def _toggle_ollama(self) -> None:
@@ -1617,7 +1611,7 @@ class UltronApp:
     def notify(self, text: str) -> None:
         """A Windows notification from the tray icon (best effort)."""
         try:
-            self.icon.notify(text, "Ultron")
+            self.icon.notify(text, "Aura")
         except Exception:
             log.debug("Notification failed", exc_info=True)
 
@@ -1634,7 +1628,7 @@ class UltronApp:
             log.error("Ultron isn't running: %s", "; ".join(problems) or "no server")
             self.set_state("failed")
             self.notify(
-                (problems[0] if problems else "The Ultron server isn't running")
+                (problems[0] if problems else "The Aura server isn't running")
                 + ". Details are in desktop.log."
             )
             return

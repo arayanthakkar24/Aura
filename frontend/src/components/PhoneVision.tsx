@@ -123,7 +123,7 @@ export function PhoneVision({ cam, onCam, onExit, onAsk }: { cam: Cam; onCam: (c
         const name = (e as Error).name;
         setNote(
           name === 'NotAllowedError'
-            ? `Ultron needs the camera. ${ALLOW_CAMERA()}`
+            ? `Aura needs the camera. ${ALLOW_CAMERA()}`
             : name === 'OverconstrainedError' || name === 'NotFoundError'
               ? `This phone has no ${cam === 'front' ? 'front' : 'back'} camera.`
               : 'The camera didn’t start. Close other camera apps and try again.',
@@ -200,7 +200,7 @@ export const CAM_CSS = `
 .pv-top{position:absolute;inset:max(env(safe-area-inset-top),36px) 0 auto;z-index:3;display:flex;align-items:center;justify-content:center;padding:4px 12px}
 .pv-top>.ph-ico{position:absolute;left:12px;background:rgba(14,4,4,.6)}
 .pv-top .ph-tabs{background:rgba(14,4,4,.66)}
-.pv-top .ph-tabs button{color:#fff}.pv-top .ph-tabs button[aria-pressed=true]{color:#1a0505}
+.pv-top .ph-tabs button{color:#fff}.pv-top .ph-tabs button[aria-pressed=true]{color:#041122}
 .pv-note{position:absolute;top:calc(max(env(safe-area-inset-top),36px) + 72px);left:16px;z-index:3;max-width:min(300px,calc(100% - 32px));margin:0;padding:12px 16px;border-radius:18px;background:rgba(14,4,4,.82);font-size:15px;line-height:1.4}
 .pv-frame{position:absolute;inset:27% 13% 33%;z-index:1;pointer-events:none;transition:inset .5s cubic-bezier(.2,.9,.25,1.15)}
 .pv-frame i{position:absolute;width:30px;height:30px;border:solid rgba(255,255,255,.85);border-width:3px 0 0 3px;border-radius:14px 0 0 0}

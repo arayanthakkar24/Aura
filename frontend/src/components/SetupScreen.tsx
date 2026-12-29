@@ -167,14 +167,14 @@ export function SetupScreen({ onReady }: { onReady: () => void }) {
       <div className="w-full max-w-md px-6">
         {/* Logo */}
         <div className="text-center mb-10">
-          <div
-            className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto mb-4"
-            style={{ background: 'var(--color-accent-subtle)', color: 'var(--color-accent)' }}
-          >
-            <Cpu size={32} />
-          </div>
+          <img
+            src="/aura-logo.png"
+            alt="Aura"
+            className="w-16 h-16 rounded-2xl mx-auto mb-4 shadow-lg"
+            style={{ boxShadow: '0 0 28px var(--color-accent-glow)' }}
+          />
           <h1 className="text-2xl font-bold mb-1" style={{ color: 'var(--color-text)' }}>
-            Ultron
+            Aura
           </h1>
           <p className="text-sm" style={{ color: 'var(--color-text-secondary)' }}>
             {!statusChecked

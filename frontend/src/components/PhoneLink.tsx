@@ -47,8 +47,8 @@ export function WebLinkSettings({ link, linked, onChange, onSave, onForget }: {
         {linked
           ? 'Linked. Same brain, tools and chat as your PC.'
           : tried && link.key
-            ? 'Not linked yet. Check that Tailscale is on, Ultron runs on your PC, and the key is the one it shows now.'
-            : 'On your PC, open Ultron, then Settings, Phone, Pair my phone. Paste the pairing key it shows.'}
+            ? 'Not linked yet. Check that Tailscale is on, Aura runs on your PC, and the key is the one it shows now.'
+            : 'On your PC, open Aura, then Settings, Phone, Pair my phone. Paste the pairing key it shows.'}
       </p>
       <label>
         Pairing key (from the PC)
@@ -95,15 +95,15 @@ export function PhoneLinkSettings(p: {
         <button aria-pressed={!link.standalone} onClick={() => p.onSave({ ...link, standalone: false })}>Linked to my PC</button>
       </div>
       {link.standalone ? (
-        <p className="jv-hint">Ultron runs on this phone alone.</p>
+        <p className="jv-hint">Aura runs on this phone alone.</p>
       ) : (
         <>
           <p className="jv-hint" role="status">
             {p.linked
               ? `Linked to ${link.address.replace('https://', '')}. Same brain, tools and chat as your PC.`
               : paired
-                ? 'Your PC isn’t answering, so Ultron runs on this phone until it does.'
-                : 'On your PC, open Ultron, then Settings, Phone, Pair my phone. Scan the code it shows.'}
+                ? 'Your PC isn’t answering, so Aura runs on this phone until it does.'
+                : 'On your PC, open Aura, then Settings, Phone, Pair my phone. Scan the code it shows.'}
           </p>
           <button className="jv-reset jv-go" onClick={p.onScan}>
             <ScanLine size={18} aria-hidden /> {paired ? 'Scan a new code' : 'Scan the QR code'}
@@ -127,7 +127,7 @@ export function PhoneLinkSettings(p: {
       <p className="jv-hint">
         {clouds.length
           ? `Without the PC: ${clouds.join(', ')}${hasPcKeys ? ' (keys copied from your PC)' : ''}.`
-          : 'Without the PC, Ultron needs a free AI key or Gemma on this phone.'}
+          : 'Without the PC, Aura needs a free AI key or Gemma on this phone.'}
       </p>
     </>
   );
@@ -192,7 +192,7 @@ export function PhoneScan({ onLink, onExit }: { onLink: (l: { address: string; k
           await new Promise((r) => setTimeout(r, 250));
         }
       } catch (e) {
-        if (!dead) setNote((e as Error).name === 'NotAllowedError' ? 'Ultron needs the camera. Allow it in Android Settings, Apps, Ultron, Permissions.' : 'The scanner didn’t start. Choose “Type it in instead”.');
+        if (!dead) setNote((e as Error).name === 'NotAllowedError' ? 'Aura needs the camera. Allow it in Android Settings, Apps, Ultron, Permissions.' : 'The scanner didn’t start. Choose “Type it in instead”.');
       }
     })();
     return () => {
@@ -213,7 +213,7 @@ export function PhoneScan({ onLink, onExit }: { onLink: (l: { address: string; k
         <section className="pl-ask" role="alertdialog" aria-label="Link this phone?">
           <h3>Link to this PC?</h3>
           <p>{found.address.replace('https://', '')}</p>
-          <p>Ultron will use this PC’s brain and tools, share its chat, and copy its AI keys to this phone. Say yes only if it’s yours.</p>
+          <p>Aura will use this PC’s brain and tools, share its chat, and copy its AI keys to this phone. Say yes only if it’s yours.</p>
           <button className="jv-reset jv-go" onClick={() => onLink(found)}>Yes, link it</button>
           <button className="jv-reset" onClick={onExit}>No</button>
         </section>
@@ -229,7 +229,7 @@ const CSS = `
 .pl-scan{z-index:12}
 .pl-scan .pv-top{min-height:56px;font-weight:500;font-size:17px}
 .pl-scan .pv-frame{inset:0;margin:auto;width:70vw;height:70vw;max-width:340px;max-height:340px}
-.pl-ask{position:absolute;left:14px;right:14px;bottom:max(env(safe-area-inset-bottom),14px);z-index:4;display:flex;flex-direction:column;gap:12px;padding:24px;border-radius:32px;background:#1d0b0b;color:var(--text)}
+.pl-ask{position:absolute;left:14px;right:14px;bottom:max(env(safe-area-inset-bottom),14px);z-index:4;display:flex;flex-direction:column;gap:12px;padding:24px;border-radius:32px;background:rgba(10, 26, 52, 0.62);color:var(--text)}
 .pl-ask h3{margin:0;font-size:24px;font-weight:400;letter-spacing:-.02em}
 .pl-ask p{margin:0;line-height:1.45;overflow-wrap:anywhere}.pl-ask p+p{color:var(--muted)}
 .pl-ask .jv-reset{height:52px;border-radius:26px;border:1px solid var(--edge);background:none;color:var(--text);font:500 16px "Geist Variable",sans-serif}

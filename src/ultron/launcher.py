@@ -52,7 +52,7 @@ _FAILED = ("Ultron isn't running", "keeps crashing", "Ultron desktop crashed")
 # The shortcut Windows users look for, and the console script it starts. The console is
 # deliberate: on a first start it is what shows the setup questions and, if Ultron can't
 # start, the reason — a shortcut that opens nothing and says nothing is worse than none.
-SHORTCUT_NAME = "Ultron"
+SHORTCUT_NAME = "Aura"
 TARGET_NAME = "Start Ultron.cmd"
 
 # Windows' .lnk format is undocumented and pywin32 is not one of this app's extras, so
@@ -62,7 +62,7 @@ TARGET_NAME = "Start Ultron.cmd"
 # a profile called José or नितीश or Łukasz keeps its name: VBScript's cscript read the
 # script as ANSI and could not.
 SHORTCUT_DESCRIPTION = (
-    "Start Ultron: the tray icon, the floating orb and the Ultron window"
+    "Start Aura: the tray icon, the floating orb and the Aura window"
 )
 _CLSID_SHELL_LINK = "00021401-0000-0000-C000-000000000046"
 _IID_SHELL_LINK_W = "000214F9-0000-0000-C000-000000000046"

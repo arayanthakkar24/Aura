@@ -6,11 +6,11 @@ rem   "Start Ultron.cmd" --setup    change your AI, keys and extras
 rem   "Start Ultron.cmd" --no-start setup and checks only
 rem   "Start Ultron.cmd" --shortcut add the Desktop and Start Menu shortcuts
 rem This window says what is wrong if Ultron can't start, and stays open so you can read it.
-title Ultron
+title Aura
 cd /d "%~dp0"
 
 if not exist ".venv\Scripts\python.exe" (
-  echo [X] Ultron isn't installed in this folder yet: the .venv folder is missing.
+  echo [X] Aura isn't installed in this folder yet: the .venv folder is missing.
   echo.
   echo     Install it with uv ^(https://docs.astral.sh/uv/^), in this folder:
   echo       uv sync --extra desktop --extra voice --extra ultron-desktop --extra browser
