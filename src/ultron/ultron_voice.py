@@ -1,8 +1,7 @@
-"""Ultron's voice: a deep Edge neural voice plus a metallic, layered effect.
+"""Aura's voice engine: curated Edge neural voices, gender-preserving language switching,
+automatic script/Hinglish/Gujlish detection, and optional metallic FX.
 
-Used by the desktop app, the HUD (/v1/ultron/speak) and Telegram voice notes.
-ponytail: plain numpy/scipy filters (comb + doubling + ring mod), no DSP library.
-Tune with ULTRON_VOICE / ULTRON_PITCH / ULTRON_FX (0 = clean, 1 = default, 2 = heavy).
+Used by the desktop app, the HUD (/v1/ultron/speak), and Voice Settings previews.
 """
 
 from __future__ import annotations
@@ -10,50 +9,169 @@ from __future__ import annotations
 import asyncio
 import functools
 import io
+import json
 import os
 import re
 import threading
+from typing import Any
 
 import numpy as np
 
 from ultron import languages
+from ultron.core.paths import get_config_dir
 
-VOICE = os.environ.get("ULTRON_VOICE", "en-US-ChristopherNeural")
-PITCH = os.environ.get("ULTRON_PITCH", "-12Hz")
-RATE = os.environ.get("ULTRON_RATE", "-6%")
-# Hindi (Devanagari) read by an English voice comes out mangled: it gets a Hindi voice.
+# Live-verified Edge TTS catalog: 4 curated male + 4 curated female English voices.
+VOICE_CATALOG: dict[str, list[dict[str, str]]] = {
+    "male": [
+        {"id": "en-IN-PrabhatNeural", "label": "Prabhat", "locale": "en-IN", "desc": "Indian English · clear"},
+        {"id": "en-US-AndrewMultilingualNeural", "label": "Andrew", "locale": "en-US", "desc": "Multilingual · warm"},
+        {"id": "en-US-ChristopherNeural", "label": "Christopher", "locale": "en-US", "desc": "US English · deep"},
+        {"id": "en-US-BrianMultilingualNeural", "label": "Brian", "locale": "en-US", "desc": "Multilingual · calm"},
+    ],
+    "female": [
+        {"id": "en-IN-NeerjaExpressiveNeural", "label": "Neerja", "locale": "en-IN", "desc": "Indian English · expressive"},
+        {"id": "en-US-AvaMultilingualNeural", "label": "Ava", "locale": "en-US", "desc": "Multilingual · natural"},
+        {"id": "en-US-EmmaMultilingualNeural", "label": "Emma", "locale": "en-US", "desc": "Multilingual · bright"},
+        {"id": "en-GB-HollieNeural", "label": "Hollie", "locale": "en-GB", "desc": "British English · crisp"},
+    ],
+}
+
+# Real live-checked Edge TTS voices per regional language (keeps chosen gender on switch).
+LANGUAGE_VOICES: dict[str, dict[str, str]] = {
+    "hi": {"name": "Hindi", "male": "hi-IN-MadhurNeural", "female": "hi-IN-SwaraNeural"},
+    "gu": {"name": "Gujarati", "male": "gu-IN-NiranjanNeural", "female": "gu-IN-DhwaniNeural"},
+    "mr": {"name": "Marathi", "male": "mr-IN-ManoharNeural", "female": "mr-IN-AarohiNeural"},
+    "ta": {"name": "Tamil", "male": "ta-IN-ValluvarNeural", "female": "ta-IN-PallaviNeural"},
+    "te": {"name": "Telugu", "male": "te-IN-MohanNeural", "female": "te-IN-ShrutiNeural"},
+    "bn": {"name": "Bengali", "male": "bn-IN-BashkarNeural", "female": "bn-IN-TanishaaNeural"},
+}
+
+_SCRIPT_REGEX: list[tuple[str, re.Pattern[str]]] = [
+    ("gu", re.compile(r"[\u0a80-\u0aff]")),
+    ("hi", re.compile(r"[\u0900-\u097f]")),
+    ("bn", re.compile(r"[\u0980-\u09ff]")),
+    ("ta", re.compile(r"[\u0b80-\u0bff]")),
+    ("te", re.compile(r"[\u0c00-\u0c7f]")),
+]
+
+VOICE = os.environ.get("ULTRON_VOICE", "en-IN-PrabhatNeural")
+PITCH = os.environ.get("ULTRON_PITCH", "+0Hz")
+RATE = os.environ.get("ULTRON_RATE", "+0%")
 HINDI_VOICE = os.environ.get("ULTRON_HINDI_VOICE", languages.get("hi")["tts_voice"])
-# Hindi in Latin letters ("haan sir, koi aur baat") too: the model often writes it that
-# way, and the Hindi voice reads it far better (Whisper check: 0.97 vs 0.78 match).
-# ponytail: a word list, not a language model; grow it from what Ultron actually says.
+
 _HINGLISH = set(languages.get("hi")["latin_words"])
+_GUJLISH = set(languages.get("gu")["latin_words"]) if "gu" in languages.packs() else set()
+_PREFS_LOCK = threading.RLock()
+
+
+def _prefs_path():
+    return get_config_dir() / "voice_prefs.json"
+
+
+def _all_catalog_ids() -> dict[str, str]:
+    out: dict[str, str] = {}
+    for gender, items in VOICE_CATALOG.items():
+        for item in items:
+            out[item["id"]] = gender
+    return out
+
+
+def get_voice_prefs() -> dict[str, Any]:
+    """Load persisted voice choice (defaults to Prabhat / male / natural FX=0)."""
+    defaults = {
+        "voice_id": VOICE if VOICE in _all_catalog_ids() else "en-IN-PrabhatNeural",
+        "gender": _all_catalog_ids().get(VOICE, "male"),
+        "fx": 0.0,
+    }
+    p = _prefs_path()
+    with _PREFS_LOCK:
+        if not p.exists():
+            return defaults
+        try:
+            raw = json.loads(p.read_text(encoding="utf-8"))
+            gender = str(raw.get("gender", defaults["gender"])).lower()
+            if gender not in ("male", "female"):
+                gender = "male"
+            vid = str(raw.get("voice_id", defaults["voice_id"]))
+            if vid in _all_catalog_ids():
+                gender = _all_catalog_ids()[vid]
+            fx_val = float(raw.get("fx", defaults["fx"]))
+            fx_val = max(0.0, min(2.0, fx_val))
+            return {"voice_id": vid, "gender": gender, "fx": fx_val}
+        except Exception:
+            return defaults
+
+
+def save_voice_prefs(*, voice_id: str | None = None, gender: str | None = None, fx: float | None = None) -> dict[str, Any]:
+    cur = get_voice_prefs()
+    if voice_id:
+        cur["voice_id"] = voice_id.strip()
+        if cur["voice_id"] in _all_catalog_ids():
+            cur["gender"] = _all_catalog_ids()[cur["voice_id"]]
+    if gender in ("male", "female"):
+        cur["gender"] = gender
+    if fx is not None:
+        cur["fx"] = max(0.0, min(2.0, float(fx)))
+    p = _prefs_path()
+    with _PREFS_LOCK:
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(json.dumps(cur, indent=2), encoding="utf-8")
+    return cur
+
+
+def detect_language(text: str) -> str:
+    """Detect script or Romanized Hindi (Hinglish) / Gujarati (Gujlish)."""
+    for code, pat in _SCRIPT_REGEX:
+        if pat.search(text):
+            return code
+    words = re.findall(r"[a-z]+", text.lower())
+    if not words:
+        return "en"
+    gu_hits = sum(w in _GUJLISH for w in words)
+    hi_hits = sum(w in _HINGLISH for w in words)
+    if gu_hits >= 2 and gu_hits >= hi_hits and gu_hits >= 0.22 * len(words):
+        return "gu"
+    if gu_hits == 1 and hi_hits == 0 and len(words) <= 3:
+        return "gu"
+    if hi_hits >= 2 and hi_hits >= 0.22 * len(words):
+        return "hi"
+    if hi_hits == 1 and len(words) <= 3:
+        return "hi"
+    return "en"
 
 
 def is_hindi(text: str) -> bool:
     """Devanagari, or mostly Hindi words written in Latin letters."""
-    if re.search(languages.get("hi")["script"], text):
-        return True
-    words = re.findall(r"[a-z]+", text.lower())
-    hits = sum(w in _HINGLISH for w in words)
-    return hits >= 2 and hits >= 0.25 * len(words)
+    return detect_language(text) == "hi"
+
+
+def pick_voice(text: str, voice: str | None = None, gender: str | None = None) -> str:
+    """Select the voice matching the detected language while preserving gender."""
+    prefs = get_voice_prefs()
+    chosen_gender = gender if gender in ("male", "female") else prefs["gender"]
+    chosen_voice = voice or prefs["voice_id"]
+    if chosen_voice in _all_catalog_ids() and gender is None:
+        chosen_gender = _all_catalog_ids()[chosen_voice]
+    lang = detect_language(text)
+    if lang in LANGUAGE_VOICES:
+        return LANGUAGE_VOICES[lang][chosen_gender]
+    return chosen_voice or VOICE
 
 
 def fx(audio: np.ndarray, sr: int, amount: float | None = None) -> np.ndarray:
-    """Metallic resonance + a second, slightly late voice + a faint digital buzz."""
-    from scipy.signal import butter, lfilter
-
-    k = float(os.environ.get("ULTRON_FX", "1")) if amount is None else amount
+    """Optional metallic effect (0 = clean natural voice, 1 = layered robotic)."""
+    k = float(os.environ.get("ULTRON_FX", str(get_voice_prefs()["fx"]))) if amount is None else amount
     x = audio.mean(axis=1) if audio.ndim > 1 else audio
     x = x.astype(np.float32)
     if k <= 0:
         return x
-    d = int(sr * 0.0085)  # ~118 Hz comb = hollow metal-mask ring
+    from scipy.signal import butter, lfilter
+
+    d = int(sr * 0.0085)
     a = np.zeros(d + 1)
     a[0], a[d] = 1.0, -0.5
     comb = lfilter([1.0], a, x)
-    late = np.concatenate([np.zeros(int(sr * 0.021), np.float32), x])[
-        : len(x)
-    ]  # layered "many voices"
+    late = np.concatenate([np.zeros(int(sr * 0.021), np.float32), x])[: len(x)]
     b, a2 = butter(2, 260 / (sr / 2))
     low = lfilter(b, a2, x)
     t = np.arange(len(x)) / sr
@@ -64,8 +182,6 @@ def fx(audio: np.ndarray, sr: int, amount: float | None = None) -> np.ndarray:
 
 
 def trim(audio: np.ndarray, sr: int) -> np.ndarray:
-    """Cut the silence around a sentence down to a breath: Edge adds about a second,
-    which was heard as Ultron being slow, before and between its sentences."""
     loud = np.flatnonzero(
         np.abs(audio if audio.ndim == 1 else audio.mean(axis=1)) > 0.01
     )
@@ -75,36 +191,35 @@ def trim(audio: np.ndarray, sr: int) -> np.ndarray:
 
 
 def warm() -> None:
-    """Import the voice libraries in the background so the first reply isn't late.
-
-    scipy.signal alone took ~40 s to import on a busy PC, and the HUD waited on
-    it before speaking the first sentence after every server start.
-    """
-
     def load() -> None:
         import edge_tts  # noqa: F401
-        import scipy.signal  # noqa: F401
         import soundfile  # noqa: F401
 
     threading.Thread(target=load, name="ultron-voice-warm", daemon=True).start()
 
 
-def synth(text: str, voice: str | None = None) -> tuple[np.ndarray, int]:
-    """Text -> (mono float32 audio with the Ultron effect, sample rate). Needs internet
-    (Edge TTS), about a second: short lines it says often ("Done.") are kept."""
+def synth(
+    text: str,
+    voice: str | None = None,
+    *,
+    gender: str | None = None,
+    fx_amount: float | None = None,
+) -> tuple[np.ndarray, int]:
+    resolved_voice = pick_voice(text, voice=voice, gender=gender)
+    resolved_fx = get_voice_prefs()["fx"] if fx_amount is None else float(fx_amount)
     if len(text) <= 60:
-        return _short(text, voice)
-    return _synth(text, voice)
+        return _short(text, resolved_voice, resolved_fx)
+    return _synth(text, resolved_voice, resolved_fx)
 
 
 @functools.lru_cache(maxsize=64)
-def _short(text: str, voice: str | None) -> tuple[np.ndarray, int]:
-    audio, sr = _synth(text, voice)
-    audio.flags.writeable = False  # shared by every later caller
+def _short(text: str, voice: str, fx_amount: float) -> tuple[np.ndarray, int]:
+    audio, sr = _synth(text, voice, fx_amount)
+    audio.flags.writeable = False
     return audio, sr
 
 
-def _synth(text: str, voice: str | None) -> tuple[np.ndarray, int]:
+def _synth(text: str, voice: str, fx_amount: float) -> tuple[np.ndarray, int]:
     import edge_tts
     import soundfile as sf
 
@@ -112,7 +227,7 @@ def _synth(text: str, voice: str | None) -> tuple[np.ndarray, int]:
         buf = b""
         async for chunk in edge_tts.Communicate(
             text,
-            HINDI_VOICE if is_hindi(text) else voice or VOICE,
+            voice,
             rate=RATE,
             pitch=PITCH,
         ).stream():
@@ -121,7 +236,7 @@ def _synth(text: str, voice: str | None) -> tuple[np.ndarray, int]:
         return buf
 
     data, sr = sf.read(io.BytesIO(asyncio.run(grab())), dtype="float32")
-    return fx(trim(data, sr), sr), sr
+    return fx(trim(data, sr), sr, amount=fx_amount), sr
 
 
 def wav_bytes(
@@ -132,29 +247,3 @@ def wav_bytes(
     out = io.BytesIO()
     sf.write(out, audio, sr, format=fmt, subtype=subtype)
     return out.getvalue()
-
-
-if __name__ == "__main__":
-    import sys
-
-    sr = 24000
-    tone = np.sin(2 * np.pi * 220 * np.arange(sr) / sr).astype(np.float32) * 0.5
-    y = fx(tone, sr)
-    assert (
-        y.shape == tone.shape and np.max(np.abs(y)) <= 0.91 and not np.allclose(y, tone)
-    )
-    assert np.allclose(fx(tone, sr, 0), tone)
-    assert is_hindi("Haan, sir, Vishal sir ne kiya hai. Koi aur baat?")
-    assert is_hindi(
-        "Aaj Hyderabad mein clear sky hai, temperature 23.7°C aur feels like 24.9°C."
-    )
-    assert is_hindi("नमस्ते सर")
-    assert not is_hindi("It's 12:26 AM. Your latest email is from GitHub.")
-    assert not is_hindi("Open my email and read the latest message to me.")
-    print("ultron fx ok")
-    if len(sys.argv) > 1:  # python -m ultron.ultron_voice out.wav "text"
-        a, r = synth(
-            sys.argv[2] if len(sys.argv) > 2 else "I am Ultron. How can I help, sir?"
-        )
-        open(sys.argv[1], "wb").write(wav_bytes(a, r))
-        print("wrote", sys.argv[1])

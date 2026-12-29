@@ -1,0 +1,25 @@
+{
+  "code": "gu",
+  "name": "Gujarati",
+  "script": "[\\u0a80-\\u0aff]",
+  "tts_voice": "gu-IN-NiranjanNeural",
+  "male_voice": "gu-IN-NiranjanNeural",
+  "female_voice": "gu-IN-DhwaniNeural",
+  "yes": "ha|haa|haan|chalse|barabar|theek che|karo",
+  "yes_and": "ha|haa|chalse",
+  "no": "na|nahi|nathi|raheva do|bandh karo",
+  "remember": "yaad rakh|yaad rakhjo",
+  "forget": "bhuli ja|bhuli jajo",
+  "remind": "yaad apav|yaad apavjo",
+  "latin_words": [
+    "che", "chhe", "nathi", "kem", "cho", "shu", "shun", "kyaare", "kyare",
+    "kyathi", "tame", "tamne", "tamaro", "tamari", "tamaru", "mane", "maro",
+    "mari", "maru", "hu", "hoon", "hoy", "hatu", "hati", "hata", "thase",
+    "thay", "karo", "karvu", "karish", "aavo", "aavjo", "jau", "jajo",
+    "saru", "saro", "sari", "bahu", "bahuj", "thodu", "etle", "ane", "pan",
+    "kevi", "kevu", "keva", "aaje", "kaale", "kale", "vaat", "khabar",
+    "joie", "joiye", "batao", "batavo", "kaho", "samay", "mausam", "ekdam",
+    "maja", "moti", "nanu", "kaam", "paisa", "ghare"
+  ],
+  "checked_by": "added for Aura Step 4 multilingual & Gujlish support"
+}

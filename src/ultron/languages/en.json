@@ -3,6 +3,8 @@
   "name": "English",
   "script": "",
   "tts_voice": "en-US-ChristopherNeural",
+  "male_voice": "en-US-ChristopherNeural",
+  "female_voice": "en-IN-NeerjaExpressiveNeural",
   "yes": "yes|yeah|yep|yup|ok(ay)?|sure|send( it| now)?|go ahead|confirm(ed)?|do it",
   "yes_and": "yes|yeah|yep|ok(ay)?|sure|go ahead",
   "no": "no|nope|nah|cancel|stop|don'?t",

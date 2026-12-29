@@ -39,6 +39,7 @@ import {
 } from '../lib/api';
 import { isAutoUpdateDisabled, setAutoUpdateDisabled } from '../components/Desktop/UpdateChecker';
 import { ApiKeysPanel } from '../components/ApiKeysPanel';
+import { VoicePicker } from '../components/VoicePicker';
 
 const CLOUD_KEY_STATUS_CHANGED = 'openjarvis-cloud-key-status-changed';
 
@@ -933,6 +934,12 @@ export function SettingsPage() {
                 </span>
               </div>
             </SettingRow>
+            <div className="py-3 border-t mt-2" style={{ borderColor: 'var(--color-border-subtle)' }}>
+              <div className="text-xs font-medium mb-2" style={{ color: 'var(--color-text)' }}>
+                Voices & Auto Language Switching (4 Male / 4 Female)
+              </div>
+              <VoicePicker />
+            </div>
             <SettingRow label="Backend status" description="Requires Whisper, Deepgram, or another speech backend">
               <div className="flex items-center gap-2">
                 <span

@@ -3042,18 +3042,60 @@ def _ultron_version() -> str:
 
 class _SpeakRequest(BaseModel):
     text: str = Field(max_length=1500)
+    voice: str | None = None
+    gender: str | None = None
+    fx: float | None = None
+
+
+class _VoicePrefsRequest(BaseModel):
+    voice_id: str | None = None
+    gender: str | None = None
+    fx: float | None = None
+
+
+@ultron_router.get("/v1/ultron/voices")
+def ultron_voices_list(request: Request) -> dict[str, Any]:
+    """Return available male/female voices, regional language pairs, and saved choice."""
+    _check(request)
+    from ultron import ultron_voice
+
+    return {
+        "catalog": ultron_voice.VOICE_CATALOG,
+        "language_voices": ultron_voice.LANGUAGE_VOICES,
+        "selected": ultron_voice.get_voice_prefs(),
+        "privacy_note": "Edge TTS sends spoken text to Microsoft Edge TTS servers. Kokoro stays 100% offline on this PC (English/Hindi only; no Gujarati).",
+    }
+
+
+@ultron_router.post("/v1/ultron/voices")
+def ultron_voices_save(req: _VoicePrefsRequest, request: Request) -> dict[str, Any]:
+    """Persist the user's chosen voice, gender, and optional FX level."""
+    _check(request, json_body=True)
+    from ultron import ultron_voice
+
+    saved = ultron_voice.save_voice_prefs(
+        voice_id=req.voice_id,
+        gender=req.gender,
+        fx=req.fx,
+    )
+    return {"selected": saved}
 
 
 @ultron_router.post("/v1/ultron/speak")
 def ultron_speak(req: _SpeakRequest, request: Request) -> Response:
-    """Ultron's voice for the HUD: Edge neural voice + metallic effect, as WAV."""
+    """Aura's voice for the HUD & Settings previews: auto-switches language while keeping gender."""
     _check(request, json_body=True)
     from ultron import ultron_voice
 
     try:
-        audio, sr = ultron_voice.synth(req.text)
+        audio, sr = ultron_voice.synth(
+            req.text,
+            voice=req.voice,
+            gender=req.gender,
+            fx_amount=req.fx,
+        )
     except Exception as exc:
-        logger.warning("Ultron voice failed: %s", type(exc).__name__)
+        logger.warning("Aura voice failed: %s", type(exc).__name__)
         raise HTTPException(status_code=503, detail="voice unavailable") from exc
     return Response(
         ultron_voice.wav_bytes(audio, sr),

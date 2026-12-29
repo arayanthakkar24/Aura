@@ -3,6 +3,8 @@
   "name": "Hindi",
   "script": "[\u0900-\u097f]",
   "tts_voice": "hi-IN-MadhurNeural",
+  "male_voice": "hi-IN-MadhurNeural",
+  "female_voice": "hi-IN-SwaraNeural",
   "yes": "haan?|ha|ji|bhej( do|o)?|haan bhej( do)?",
   "yes_and": "haan?",
   "no": "mat|nahi|rehne do",
