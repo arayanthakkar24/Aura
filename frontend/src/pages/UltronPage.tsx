@@ -2501,6 +2501,10 @@ export function UltronPage() {
               </Tip>
             </label>
 
+            <button className="jv-reset" onClick={() => (setShowSettings(false), navigate('/settings'))}>
+              Manage API keys (Gemini, Groq, OpenRouter, Custom)
+            </button>
+
             <label>
               <span>Language you speak</span>
               <Tip text="The language you speak to Ultron in. Hindi makes Ultron reply in Hindi.">

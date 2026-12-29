@@ -38,6 +38,7 @@ import {
   type MemoryStats,
 } from '../lib/api';
 import { isAutoUpdateDisabled, setAutoUpdateDisabled } from '../components/Desktop/UpdateChecker';
+import { ApiKeysPanel } from '../components/ApiKeysPanel';
 
 const CLOUD_KEY_STATUS_CHANGED = 'openjarvis-cloud-key-status-changed';
 
@@ -690,6 +691,7 @@ export function SettingsPage() {
                 <CloudProviderStatus label="OpenAI" keyName="OPENAI_API_KEY" />
                 <CloudProviderStatus label="Anthropic" keyName="ANTHROPIC_API_KEY" />
                 <CloudProviderStatus label="Google" keyName="GEMINI_API_KEY" />
+                <CloudProviderStatus label="Groq" keyName="GROQ_API_KEY" />
                 <CloudProviderStatus label="OpenRouter" keyName="OPENROUTER_API_KEY" />
                 <CloudProviderStatus label="Atlas Cloud" keyName="ATLASCLOUD_API_KEY" />
               </div>
@@ -698,6 +700,15 @@ export function SettingsPage() {
 
           {/* API Keys */}
           <Section title="API Keys">
+            <div className="mb-5">
+              <div className="text-xs font-medium mb-2" style={{ color: 'var(--color-text)' }}>
+                Multi-key Failover (Gemini, Groq, OpenRouter, Custom OpenAI-compatible)
+              </div>
+              <ApiKeysPanel />
+            </div>
+            <div className="text-[11px] font-medium pt-3 mt-3 border-t mb-2" style={{ borderColor: 'var(--color-border-subtle)', color: 'var(--color-text-tertiary)' }}>
+              Legacy single-key overrides
+            </div>
             <SettingRow label="OpenAI" description="GPT-4, GPT-3.5, etc.">
               <ApiKeyInput keyName="OPENAI_API_KEY" placeholder="sk-..." />
             </SettingRow>

@@ -69,6 +69,11 @@ PROVIDERS = {  # name: (OpenAI-compatible base URL, key name, default model)
         "GEMINI_API_KEY",
         "gemini-3.8-flash",
     ),
+    "groq": (
+        "https://api.groq.com/openai/v1",
+        "GROQ_API_KEY",
+        "llama-3.3-70b-versatile",
+    ),
     "claude": ("https://api.anthropic.com/v1", "ANTHROPIC_API_KEY", "claude-haiku-5-5"),
     "glm": ("https://api.z.ai/api/paas/v4", "ZAI_API_KEY", "glm-5.3-flash"),
     "deepseek": ("https://api.deepseek.com/v1", "DEEPSEEK_API_KEY", "deepseek-chat"),
@@ -1007,11 +1012,62 @@ def _local_stream(messages: list[dict[str, Any]]):
     return {"role": "assistant", "content": content}
 
 
+def _user_key_targets(ask: str) -> list[tuple[str, dict[str, str], str, str]]:
+    """Enabled API keys from Settings in priority order: (url, headers, model, label)."""
+    from ultron.core import api_keys
+
+    targets: list[tuple[str, dict[str, str], str, str]] = []
+    for entry in api_keys.iter_active_keys():
+        url = f"{entry['base_url']}/chat/completions"
+        headers = {"Authorization": f"Bearer {entry['api_key']}"}
+        model = entry["model"] or ("" if ask in (CLOUD_MODEL, "ultron-free") else ask)
+        if not model:
+            continue
+        desc = f"{entry['provider']} ({entry['label']} ••••{entry['last4']})"
+        targets.append((url, headers, model, desc))
+    return targets
+
+
 def _chat(
     messages: list[dict[str, Any]], tools: bool, ask: str = CLOUD_MODEL
 ) -> dict[str, Any]:
-    """One non-streamed completion: cloud combo first, local model as backup."""
+    """One non-streamed completion: user API keys (with failover) or cloud combo, then local."""
     global _OMNIROUTE_DOWN_UNTIL
+    user_targets = _user_key_targets(ask)
+    if user_targets:
+        last_exc: Exception | None = None
+        for url, headers, model, desc in user_targets:
+            body: dict[str, Any] = {
+                "model": model,
+                "messages": _signed(url, _unsigned(messages)),
+                "max_tokens": 700,
+            }
+            if _accepts_reasoning_effort(url, headers, model):
+                body["reasoning_effort"] = "none"
+            if tools:
+                body["tools"] = _tools()
+            try:
+                t = time.time()
+                timeout = httpx.Timeout(60, connect=4.0)
+                r = httpx.post(url, json=body, headers=headers, timeout=timeout)
+                if "reasoning_effort" in body and _refuses_reasoning_effort(url, r):
+                    _mark_reasoning_effort_refused(model)
+                    del body["reasoning_effort"]
+                    r = httpx.post(url, json=body, headers=headers, timeout=timeout)
+                r.raise_for_status()
+                data = r.json()
+                _BRAIN.update(model=data.get("model", model), ms=int((time.time() - t) * 1000))
+                message = data["choices"][0]["message"]
+                if not (message.get("content") or "").strip() and not message.get("tool_calls"):
+                    raise EmptyAnswer(model)
+                _say_route("cloud")
+                return message
+            except Exception as exc:
+                last_exc = exc
+                logger.warning("API key %s failed (%s); trying next key", desc, redact(str(exc)[:180]))
+                continue
+        _say_route("local", f"all configured keys failed ({last_exc}); {LOCAL_MODEL} without tools")
+        return _local(messages)
     url, headers, model = _endpoint(ask)
     if _skip_dead_omniroute(url, headers):
         _say_route("local", "cloud refused a moment ago; not asking it again yet")
@@ -1186,6 +1242,76 @@ def _chat_stream(  # -> Generator[str, None, dict]
     answers: silence is worse than a backup model. `spare`: `model` is already the
     provider's lighter one (SPARE_MODELS)."""
     global _OMNIROUTE_DOWN_UNTIL
+    user_targets = _user_key_targets(model)
+    if user_targets:
+        last_exc: Exception | None = None
+        for url, headers, model_id, desc in user_targets:
+            body: dict[str, Any] = {
+                "model": model_id,
+                "messages": _signed(url, messages),
+                "max_tokens": 2000 if effort else 700,
+                "reasoning_effort": effort or os.environ.get("ULTRON_BRAIN_EFFORT", "none"),
+                "temperature": float(os.environ.get("ULTRON_BRAIN_TEMP", "0.2")),
+                "stream": True,
+                "tools": _tools(own_browser),
+            }
+            if not _accepts_reasoning_effort(url, headers, model_id):
+                body.pop("reasoning_effort")
+                if "api.openai.com" in url or "api.anthropic.com" in url:
+                    body.pop("temperature")
+            content, calls, t = "", {}, time.time()
+            try:
+                with httpx.stream(
+                    "POST",
+                    url,
+                    json=body,
+                    headers=headers,
+                    timeout=httpx.Timeout(60, connect=4.0, read=25),
+                ) as r:
+                    r.raise_for_status()
+                    for line in r.iter_lines():
+                        if not line.startswith("data:"):
+                            continue
+                        data = line[5:].strip()
+                        if data == "[DONE]":
+                            break
+                        chunk = json.loads(data)
+                        if chunk.get("model") == "keepalive":
+                            continue
+                        if not _BRAIN.get("t") or _BRAIN["t"] != t:
+                            _say_route("cloud")
+                            _BRAIN.update(
+                                t=t,
+                                model=chunk.get("model", model_id),
+                                ms=int((time.time() - t) * 1000),
+                            )
+                        choice = (chunk.get("choices") or [{}])[0]
+                        delta = choice.get("delta") or choice.get("message") or {}
+                        if delta.get("content"):
+                            content += delta["content"]
+                            yield delta["content"]
+                        for tc in delta.get("tool_calls") or []:
+                            slot = calls.setdefault(
+                                tc.get("index", len(calls)),
+                                {"id": "", "type": "function", "function": {"name": "", "arguments": ""}},
+                            )
+                            fn = tc.get("function") or {}
+                            slot["id"] = tc.get("id") or slot["id"]
+                            if tc.get("extra_content"):
+                                slot["extra_content"] = tc["extra_content"]
+                            slot["function"]["name"] = slot["function"]["name"] or fn.get("name") or ""
+                            slot["function"]["arguments"] += fn.get("arguments") or ""
+                if not content.strip() and not calls:
+                    raise EmptyAnswer(model_id)
+                return {"role": "assistant", "content": content, "tool_calls": [calls[k] for k in sorted(calls)]}
+            except Exception as exc:
+                if content or calls:
+                    raise
+                last_exc = exc
+                logger.warning("Stream key %s failed (%s); trying next key", desc, redact(str(exc)[:180]))
+                continue
+        _say_route("local", f"all configured keys failed ({last_exc}); falling back to local")
+        return (yield from _local_stream(messages))
     url, headers, model_id = _endpoint(model)
     if _skip_dead_omniroute(url, headers):
         _say_route("local", "cloud refused a moment ago; not asking it again yet")
@@ -3156,20 +3282,23 @@ def brain_mode(state: dict[str, Any] | None = None) -> dict[str, Any]:
 
 
 def _provider_name() -> str:
-    """The provider ULTRON_PROVIDER names, spelled the way the user sees it."""
+    """The active provider spelled the way the user sees it."""
+    from ultron.core import api_keys
+
+    active = api_keys.iter_active_keys()
+    if active:
+        prov = active[0]["provider"]
+        return api_keys.PROVIDER_DEFAULTS.get(prov, {}).get("label", prov.capitalize())
     name = os.environ.get("ULTRON_PROVIDER", "").strip().lower()
     return name.capitalize() if name in PROVIDERS else "custom provider"
 
 
 def _uses_direct_cloud_router_for_brain() -> bool:
-    """Whether the provider ULTRON_PROVIDER names can answer without OmniRoute.
+    """Whether saved API keys or ULTRON_PROVIDER can answer without OmniRoute."""
+    from ultron.core import api_keys
 
-    Both halves are needed. A key is not a route: with no provider named the brain asks
-    OmniRoute, so a key only the vision models read — an NVIDIA one, say, added for
-    vision — makes no cloud brain exist, and reporting it as one would hide that the
-    answers come from the PC. The provider's own key is what the route needs, because
-    that is the key _endpoint sends.
-    """
+    if api_keys.has_active_keys():
+        return True
     name = os.environ.get("ULTRON_PROVIDER", "").strip().lower()
     if name not in PROVIDERS:
         return False
